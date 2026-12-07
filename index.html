@@ -222,6 +222,14 @@
         <button class="btn btn-teal" id="copyBtn" style="flex:2;">📋 전체 텍스트 복사</button>
         <button class="btn btn-outline" id="clearBtn" style="flex:1;">🗑️ 비우기</button>
       </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn btn-primary btn-sm" id="sendDriveBtn">☁️ 구글 드라이브로 보내기</button>
+        <button class="btn btn-outline btn-sm" id="sendHanmailBtn">📧 한메일로 보내기</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0; font-size:11.5px;">
+        · 구글 드라이브: 공유 창에서 <b>Drive</b>를 누르면 텍스트 파일(.txt)로 바로 저장됩니다.<br/>
+        · 한메일: 메일 앱이 <b>ssjang@hanmail.net</b> 수신·본문이 채워진 상태로 열립니다.
+      </p>
     </section>
   </main>
 
@@ -636,6 +644,58 @@
 
     $('clearBtn').addEventListener('click', () => {
       $('resultText').value = '';
+    });
+
+    $('sendDriveBtn').addEventListener('click', async () => {
+      const txt = $('resultText').value.trim();
+      if (!txt) {
+        alert('보낼 내용이 없습니다.');
+        return;
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const fileName = `검진결과_${dateStr}.txt`;
+      const file = new File([txt], fileName, { type: 'text/plain;charset=utf-8' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `검진결과 (${dateStr})`,
+            files: [file]
+          });
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `검진결과 (${dateStr})`, text: txt });
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      // 공유 시트 미지원 브라우저에서는 .txt 다운로드로 대체
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = fileName;
+      a.click();
+    });
+
+    $('sendHanmailBtn').addEventListener('click', async () => {
+      const txt = $('resultText').value.trim();
+      if (!txt) {
+        alert('보낼 내용이 없습니다.');
+        return;
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const subject = encodeURIComponent(`[검진결과 정리] ${dateStr}`);
+      const safeBody = txt.length > 1500 ? txt.slice(0, 1500) + '\n\n...(이하 클립보드에 전체 복사됨)' : txt;
+      try { await navigator.clipboard.writeText(txt); } catch (_) {}
+      const body = encodeURIComponent(safeBody);
+      window.location.href = `mailto:ssjang@hanmail.net?subject=${subject}&body=${body}`;
     });
 
     $('openSettingsBtn').addEventListener('click', () => {
