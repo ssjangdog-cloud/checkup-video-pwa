@@ -1,4 +1,4 @@
-const CACHE_NAME = 'checkup-video-pwa-v13';
+const CACHE_NAME = 'checkup-video-pwa-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -26,7 +26,15 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== location.origin) return;
+
+  // 네트워크 우선: 온라인이면 항상 최신 파일을 받고, 오프라인일 때만 캐시 사용
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
