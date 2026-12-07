@@ -230,7 +230,7 @@
       <p class="hint" style="margin:8px 0 0; font-size:11.5px;">
         · 드라이브: 공유 창에서 <b>Drive</b>를 누르면 텍스트 파일(.txt)로 저장됩니다.<br/>
         · 한메일: <b>ssjang@hanmail.net</b> 수신·본문이 채워진 메일 창이 열립니다.<br/>
-        · 카톡: 공유 창에서 <b>카카오톡 → 나와의 채팅</b>을 고르면 텍스트로 바로 전송됩니다.
+        · 카톡: 처음 1회만 카카오 로그인을 연결하면 이후엔 <b>나와의 채팅</b>으로 바로 전송됩니다.
       </p>
     </section>
   </main>
@@ -700,26 +700,163 @@
       window.location.href = `mailto:ssjang@hanmail.net?subject=${subject}&body=${body}`;
     });
 
+    const KAKAO_CLIENT_ID = '9764781fd2277823e4584410cba045e3';
+    const KAKAO_REDIRECT_URI = 'https://ssjangdog-cloud.github.io/checkup-video-pwa/';
+
+    function splitKakaoChunks(text, maxLen = 185) {
+      const lines = text.split('\n');
+      const chunks = [];
+      let cur = '';
+      for (const line of lines) {
+        if ((cur ? cur + '\n' + line : line).length <= maxLen) {
+          cur = cur ? cur + '\n' + line : line;
+        } else {
+          if (cur) chunks.push(cur);
+          if (line.length <= maxLen) {
+            cur = line;
+          } else {
+            for (let i = 0; i < line.length; i += maxLen) {
+              chunks.push(line.slice(i, i + maxLen));
+            }
+            cur = '';
+          }
+        }
+      }
+      if (cur) chunks.push(cur);
+      return chunks;
+    }
+
+    async function refreshKakaoToken() {
+      const rt = localStorage.getItem('kakao_refresh_token');
+      if (!rt) return null;
+      const body = new URLSearchParams({
+        grant_type: 'refresh_token',
+        client_id: KAKAO_CLIENT_ID,
+        refresh_token: rt
+      });
+      const resp = await fetch('https://kauth.kakao.com/oauth/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+        body
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.access_token) return null;
+      localStorage.setItem('kakao_access_token', data.access_token);
+      if (data.refresh_token) localStorage.setItem('kakao_refresh_token', data.refresh_token);
+      return data.access_token;
+    }
+
+    async function sendToKakaoMemo(txt) {
+      let token = localStorage.getItem('kakao_access_token');
+      if (!token) return false;
+
+      const chunks = splitKakaoChunks(txt, 185);
+      for (let i = 0; i < chunks.length; i++) {
+        const prefix = chunks.length > 1 ? `[${i + 1}/${chunks.length}]\n` : '';
+        const tpl = {
+          object_type: 'text',
+          text: (prefix + chunks[i]).slice(0, 200),
+          link: { web_url: KAKAO_REDIRECT_URI, mobile_web_url: KAKAO_REDIRECT_URI }
+        };
+        let resp = await fetch('https://kapi.kakao.com/v2/api/talk/memo/default/send', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'
+          },
+          body: new URLSearchParams({ template_object: JSON.stringify(tpl) })
+        });
+        if (resp.status === 401) {
+          token = await refreshKakaoToken();
+          if (!token) return false;
+          resp = await fetch('https://kapi.kakao.com/v2/api/talk/memo/default/send', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8'
+            },
+            body: new URLSearchParams({ template_object: JSON.stringify(tpl) })
+          });
+        }
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          throw new Error(err.msg || '카카오톡 전송 실패');
+        }
+      }
+      return true;
+    }
+
+    function startKakaoAuth(pendingText) {
+      if (pendingText) localStorage.setItem('checkup_pending_kakao_text', pendingText);
+      const url = `https://kauth.kakao.com/oauth/authorize?client_id=${KAKAO_CLIENT_ID}&redirect_uri=${encodeURIComponent(KAKAO_REDIRECT_URI)}&response_type=code&scope=talk_message`;
+      window.location.href = url;
+    }
+
     $('sendKakaoBtn').addEventListener('click', async () => {
       const txt = $('resultText').value.trim();
       if (!txt) {
         alert('보낼 내용이 없습니다.');
         return;
       }
-      try { await navigator.clipboard.writeText(txt); } catch (_) {}
-      if (navigator.share) {
-        try {
-          await navigator.share({
-            title: '검진결과 정리',
-            text: txt
-          });
+      const btn = $('sendKakaoBtn');
+      const orig = btn.textContent;
+      try {
+        btn.disabled = true;
+        btn.textContent = '전송 중...';
+        const ok = await sendToKakaoMemo(txt);
+        if (!ok) {
+          startKakaoAuth(txt);
           return;
-        } catch (err) {
-          if (err.name === 'AbortError') return;
+        }
+        btn.textContent = '✅ 카톡 전송됨!';
+        setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2200);
+      } catch (err) {
+        btn.textContent = orig;
+        btn.disabled = false;
+        if (confirm('카카오톡 연결이 필요하거나 만료되었습니다. 다시 연결할까요?\n(' + err.message + ')')) {
+          startKakaoAuth(txt);
         }
       }
-      alert('텍스트가 복사되었습니다. 카카오톡 나와의 채팅에 붙여넣어 주세요.');
     });
+
+    // OAuth 리다이렉트 복귀 처리
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (!code) return;
+      history.replaceState({}, '', KAKAO_REDIRECT_URI);
+      try {
+        setProgress(50, '카카오톡 연결을 마무리하는 중...');
+        const resp = await fetch('https://kauth.kakao.com/oauth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=utf-8' },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: KAKAO_CLIENT_ID,
+            redirect_uri: KAKAO_REDIRECT_URI,
+            code
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.access_token) throw new Error(data.error_description || '토큰 발급 실패');
+        localStorage.setItem('kakao_access_token', data.access_token);
+        if (data.refresh_token) localStorage.setItem('kakao_refresh_token', data.refresh_token);
+
+        const pending = localStorage.getItem('checkup_pending_kakao_text');
+        if (pending) {
+          $('resultText').value = pending;
+          localStorage.removeItem('checkup_pending_kakao_text');
+          await sendToKakaoMemo(pending);
+          setProgress(100, '카카오톡 나와의 채팅으로 바로 전송했습니다!');
+          setTimeout(() => setProgress(0, ''), 2500);
+        } else {
+          setProgress(100, '카카오톡 연결 완료!');
+          setTimeout(() => setProgress(0, ''), 2000);
+        }
+      } catch (err) {
+        setProgress(0, '카카오톡 연결 오류: ' + err.message);
+      }
+    })();
 
     $('openSettingsBtn').addEventListener('click', () => {
       $('aiProvider').value = localStorage.getItem('checkup_ai_provider') || 'gemini';
