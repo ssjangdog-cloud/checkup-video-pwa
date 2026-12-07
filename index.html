@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f52ba" />
+  <title>검진결과 동영상 스캐너</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #0f52ba;
+      --primary-light: #e8f0fe;
+      --teal: #0d9488;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--primary); color: #fff;
+      padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(15, 82, 186, 0.2);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      background: rgba(255,255,255,0.18); border: none; color: #fff;
+      border-radius: 10px; padding: 7px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px;
+      border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .step-title {
+      font-size: 15px; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; gap: 8px;
+    }
+    .step-badge {
+      background: var(--primary); color: #fff; font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 12px; padding: 12px 14px;
+      font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 8px 11px; font-size: 12.5px; border-radius: 9px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .full { width: 100%; }
+
+    .camera-box {
+      position: relative; background: #000; border-radius: 14px; overflow: hidden;
+      margin-top: 10px; display: none;
+    }
+    .camera-box.active { display: block; }
+    video { width: 100%; display: block; max-height: 360px; object-fit: contain; background: #000; }
+    .rec-badge {
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(220,38,38,0.92); color: #fff;
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      display: none; align-items: center; gap: 6px;
+    }
+    .rec-badge.on { display: inline-flex; }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.25; } }
+    .cam-controls {
+      display: flex; gap: 8px; padding: 10px; background: #111827; justify-content: center;
+    }
+
+    .player-wrap { margin-top: 12px; display: none; }
+    .player-wrap.active { display: block; }
+    .player-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    .frames-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin-top: 10px;
+    }
+    .frame-item {
+      position: relative; border: 2px solid var(--border); border-radius: 12px;
+      overflow: hidden; background: #f9fafb; cursor: pointer;
+    }
+    .frame-item.selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15,82,186,0.2); }
+    .frame-item img { width: 100%; height: 132px; object-fit: cover; display: block; }
+    .frame-meta {
+      padding: 5px 7px; font-size: 11px; display: flex; justify-content: space-between; align-items: center;
+      background: #fff;
+    }
+    .frame-check {
+      position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+      border-radius: 50%; background: rgba(0,0,0,0.55); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700;
+    }
+    .frame-item.selected .frame-check { background: var(--primary); }
+    .frame-mask-btn {
+      position: absolute; bottom: 28px; right: 6px;
+      background: rgba(17,24,39,0.78); color: #fff; border: none; border-radius: 6px;
+      font-size: 10.5px; padding: 3px 6px; cursor: pointer;
+    }
+
+    .progress-bar {
+      width: 100%; height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 10px 0 6px;
+      display: none;
+    }
+    .progress-bar.active { display: block; }
+    .progress-fill { height: 100%; width: 0%; background: var(--teal); transition: width 0.2s; }
+    .status-text { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+
+    .summary-boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .sum-box {
+      padding: 10px; border-radius: 12px; text-align: center; background: #f9fafb; border: 1px solid var(--border);
+    }
+    .sum-box .num { font-size: 20px; font-weight: 800; }
+    .sum-box .lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .sum-box.bad { background: var(--danger-bg); border-color: #fecaca; color: var(--danger); }
+    .sum-box.warn { background: var(--warn-bg); border-color: #fde68a; color: var(--warn); }
+    .sum-box.good { background: var(--ok-bg); border-color: #bbf7d0; color: var(--ok); }
+
+    .cat-title {
+      font-size: 13px; font-weight: 700; color: var(--primary);
+      margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--primary-light);
+    }
+    .result-row {
+      display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 8px; align-items: center;
+      padding: 7px 0; border-bottom: 1px solid #f3f4f6; font-size: 13px;
+    }
+    .result-row input {
+      width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 13px; text-align: right; font-weight: 600;
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .b-ok { background: var(--ok-bg); color: var(--ok); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); }
+    .b-bad { background: var(--danger-bg); color: var(--danger); }
+    .b-none { background: #f3f4f6; color: var(--muted); }
+
+    textarea.notes {
+      width: 100%; min-height: 92px; padding: 10px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 13px; font-family: inherit; resize: vertical; line-height: 1.5;
+    }
+    .history-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; margin-top: 8px;
+      font-size: 13px;
+    }
+
+    dialog {
+      border: none; border-radius: 18px; padding: 18px; width: min(92vw, 460px);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    dialog::backdrop { background: rgba(17,24,39,0.55); }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 13.5px;
+    }
+    #maskCanvas {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px; touch-action: none; cursor: crosshair;
+      max-height: 60vh; object-fit: contain;
+    }
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab-btn {
+      flex: 1; padding: 8px; border: 1px solid var(--border); background: #fff;
+      border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🩺 검진결과 동영상 스캐너</h1>
+    <button class="icon-btn" id="openSettingsBtn">⚙️ AI 설정</button>
+  </header>
+
+  <main>
+    <!-- STEP 1: 동영상 촬영 또는 선택 -->
+    <section class="card">
+      <div class="step-title"><span class="step-badge">1</span> 결과지 동영상 촬영 / 불러오기</div>
+      <p class="hint">
+        여러 장의 종합검진 결과지를 한 장씩 천천히(각 페이지 1~2초 멈춤) 넘기며 동영상으로 찍어 주세요.
+        글자 선명도는 폰 기본 카메라로 찍고 불러오는 방식이 가장 좋습니다.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="startLiveCamBtn">🎥 라이브 녹화</button>
+        <label class="btn btn-teal" style="margin:0;">
+          📱 카메라/파일 선택
+          <input type="file" id="videoInput" accept="video/*" capture="environment" hidden />
+        </label>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="btn btn-outline full btn-sm" style="margin:0;">
+          📁 갤러리에서 동영상 파일만 고르기
+          <input type="file" id="galleryVideoInput" accept="video/*" hidden />
+        </label>
+      </div>
+
+      <div class="camera-box" id="cameraBox">
+        <video id="liveVideo" autoplay playsinline muted></video>
+        <div class="rec-badge" id="recBadge"><span class="rec-dot"></span><span id="recTimer">00:00</span></div>
+        <div class="cam-controls">
+          <button class="btn btn-danger btn-sm" id="toggleRecBtn">● 녹화 시작</button>
+          <button class="btn btn-outline btn-sm" id="closeCamBtn">닫기</button>
+        </div>
+      </div>
+
+      <div class="player-wrap" id="playerWrap">
+        <video id="recordedVideo" controls playsinline></video>
+        <div class="player-actions">
+          <button class="btn btn-primary btn-sm" id="autoExtractBtn">✨ 핵심 장면 자동 추출</button>
+          <button class="btn btn-outline btn-sm" id="captureCurrentBtn">📸 현재 장면 추가</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: 추출된 프레임 & 개인정보 가림 -->
+    <section class="card">
+      <div class="step-title"><span class="step-badge">2</span> 추출된 페이지 확인 & 분석</div>
+      <p class="hint">
+        자동으로 고른 선명한 프레임 중 분석할 페이지를 선택하세요. 필요하면 <b>가림</b> 버튼으로 이름·주민번호를 지울 수 있습니다.
+      </p>
+      <div id="framesGrid" class="frames-grid">
+        <div class="hint" style="grid-column:1/-1; margin:0;">동영상을 올리거나 녹화하면 여기에 페이지가 추출됩니다.</div>
+      </div>
+
+      <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="status-text" id="statusText"></div>
+
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn btn-outline" id="runLocalOcrBtn" disabled>🔍 무료 기기 OCR</button>
+        <button class="btn btn-primary" id="runAiVisionBtn" disabled>🤖 AI 정밀 정리</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: 종합 건강검진 결과표 -->
+    <section class="card">
+      <div class="step-title"><span class="step-badge">3</span> 종합 건강검진 결과 정리</div>
+
+      <div class="summary-boxes">
+        <div class="sum-box bad"><div class="num" id="cntBad">0</div><div class="lbl">이상 소견</div></div>
+        <div class="sum-box warn"><div class="num" id="cntWarn">0</div><div class="lbl">경계 / 주의</div></div>
+        <div class="sum-box good"><div class="num" id="cntOk">0</div><div class="lbl">정상</div></div>
+      </div>
+
+      <div class="field">
+        <label>검진일 / 메모 (예: 2026-12-07 OO병원 종검)</label>
+        <input type="text" id="examTitle" placeholder="예: 2026-12-07 종합검진 (홍길동)" />
+      </div>
+
+      <div id="resultsContainer"></div>
+
+      <div class="cat-title">📋 영상 · 내시경 · 기타 종합 소견</div>
+      <textarea class="notes" id="imagingNotes" placeholder="흉부 X선, 복부 초음파, 위·대장내시경, 갑상선 초음파 등 소견이 정리됩니다."></textarea>
+
+      <div class="cat-title">💡 핵심 요약 / 추적 권고</div>
+      <textarea class="notes" id="summaryNotes" placeholder="이상 소견 요약 및 재검/추적 권고 사항"></textarea>
+
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn btn-teal" id="copyReportBtn">📋 요약 복사</button>
+        <button class="btn btn-outline" id="exportCsvBtn">⬇️ CSV 저장</button>
+      </div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-primary full" id="saveHistoryBtn">💾 이 기기에 검진 기록 저장</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: 저장된 기록 & 원문 OCR -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="historyTab">📂 저장된 기록</button>
+        <button class="tab-btn" data-tab="rawOcrTab">📝 추출 원문</button>
+      </div>
+      <div id="historyTab"></div>
+      <div id="rawOcrTab" style="display:none;">
+        <textarea class="notes" id="rawOcrText" style="min-height:150px;" placeholder="OCR로 읽은 원문 텍스트가 여기에 표시됩니다."></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- AI 설정 모달 -->
+  <dialog id="settingsDialog">
+    <h3 style="margin:0 0 8px;">⚙️ AI 비전 분석 설정</h3>
+    <p class="hint">
+      API 키는 이 기기 브라우저(localStorage)에만 저장되며 외부 서버로 보내지 않고 선택한 AI 제공사로 직접 요청합니다.
+      키 없이도 <b>무료 기기 OCR</b>은 바로 사용할 수 있습니다.
+    </p>
+    <div class="field">
+      <label>AI 제공사</label>
+      <select id="aiProvider">
+        <option value="gemini">Google Gemini (gemini-2.5-flash 추천 · 무료 티어 가능)</option>
+        <option value="openai">OpenAI (gpt-4o-mini)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>API 키</label>
+      <input type="password" id="aiApiKey" placeholder="AIza... 또는 sk-..." />
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-outline" id="closeSettingsBtn">닫기</button>
+      <button class="btn btn-primary" id="saveSettingsBtn">저장</button>
+    </div>
+  </dialog>
+
+  <!-- 개인정보 마스킹 모달 -->
+  <dialog id="maskDialog">
+    <h3 style="margin:0 0 6px;">🖍️ 개인정보 가리기</h3>
+    <p class="hint" style="margin-bottom:8px;">이름·주민번호 위를 손가락으로 문질러 가려 주세요.</p>
+    <canvas id="maskCanvas"></canvas>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-outline" id="resetMaskBtn">되돌리기</button>
+      <button class="btn btn-primary" id="applyMaskBtn">적용</button>
+    </div>
+  </dialog>
+
+  <script>
+    // 1. 검진 항목 스키마 & 자동 판정 기준
+    const ITEMS = [
+      { cat: '신체계측 · 혈압', key: 'sbp', name: '수축기 혈압', unit: 'mmHg', judge: v => v >= 140 ? 'bad' : v >= 120 ? 'warn' : 'ok', hint: '<120' },
+      { cat: '신체계측 · 혈압', key: 'dbp', name: '이완기 혈압', unit: 'mmHg', judge: v => v >= 90 ? 'bad' : v >= 80 ? 'warn' : 'ok', hint: '<80' },
+      { cat: '신체계측 · 혈압', key: 'bmi', name: '체질량지수(BMI)', unit: 'kg/m²', judge: v => v >= 25 ? 'bad' : v >= 23 ? 'warn' : v < 18.5 ? 'warn' : 'ok', hint: '18.5~22.9' },
+      { cat: '신체계측 · 혈압', key: 'waist', name: '허리둘레', unit: 'cm', judge: v => v >= 90 ? 'bad' : v >= 85 ? 'warn' : 'ok', hint: '남<90 / 여<85' },
+
+      { cat: '당뇨 · 대사', key: 'fpg', name: '공복혈당', unit: 'mg/dL', judge: v => v >= 126 ? 'bad' : v >= 100 ? 'warn' : 'ok', hint: '<100' },
+      { cat: '당뇨 · 대사', key: 'hba1c', name: '당화혈색소(HbA1c)', unit: '%', judge: v => v >= 6.5 ? 'bad' : v >= 5.7 ? 'warn' : 'ok', hint: '<5.7' },
+
+      { cat: '지질 · 심혈관', key: 'tc', name: '총콜레스테롤', unit: 'mg/dL', judge: v => v >= 240 ? 'bad' : v >= 200 ? 'warn' : 'ok', hint: '<200' },
+      { cat: '지질 · 심혈관', key: 'hdl', name: 'HDL 콜레스테롤', unit: 'mg/dL', judge: v => v < 40 ? 'bad' : v < 60 ? 'warn' : 'ok', hint: '≥40 (이상적 ≥60)' },
+      { cat: '지질 · 심혈관', key: 'tg', name: '중성지방(TG)', unit: 'mg/dL', judge: v => v >= 200 ? 'bad' : v >= 150 ? 'warn' : 'ok', hint: '<150' },
+      { cat: '지질 · 심혈관', key: 'ldl', name: 'LDL 콜레스테롤', unit: 'mg/dL', judge: v => v >= 160 ? 'bad' : v >= 130 ? 'warn' : 'ok', hint: '<130 (고위험군 더 낮게)' },
+
+      { cat: '간 · 신장 기능', key: 'ast', name: 'AST(SGOT)', unit: 'U/L', judge: v => v > 40 ? 'bad' : 'ok', hint: '≤40' },
+      { cat: '간 · 신장 기능', key: 'alt', name: 'ALT(SGPT)', unit: 'U/L', judge: v => v > 40 ? 'bad' : 'ok', hint: '≤40' },
+      { cat: '간 · 신장 기능', key: 'ggt', name: '감마-GTP(γ-GTP)', unit: 'U/L', judge: v => v > 73 ? 'bad' : v > 50 ? 'warn' : 'ok', hint: '남≤73 / 여≤38' },
+      { cat: '간 · 신장 기능', key: 'cr', name: '혈청 크레아티닌', unit: 'mg/dL', judge: v => v > 1.5 ? 'bad' : v > 1.2 ? 'warn' : 'ok', hint: '≤1.2' },
+      { cat: '간 · 신장 기능', key: 'egfr', name: '신사구체여과율(eGFR)', unit: 'mL/min', judge: v => v < 60 ? 'bad' : v < 90 ? 'warn' : 'ok', hint: '≥60' },
+      { cat: '간 · 신장 기능', key: 'ua', name: '요산(Uric Acid)', unit: 'mg/dL', judge: v => v > 7.0 ? 'bad' : 'ok', hint: '≤7.0' },
+
+      { cat: '혈액 · 갑상선 · 요검사', key: 'hb', name: '혈색소(Hb)', unit: 'g/dL', judge: v => v < 12 ? 'bad' : v < 13 ? 'warn' : v > 17.5 ? 'warn' : 'ok', hint: '남13~16.5 / 여12~15.5' },
+      { cat: '혈액 · 갑상선 · 요검사', key: 'wbc', name: '백혈구(WBC)', unit: '10³/μL', judge: v => (v < 4 || v > 10) ? 'bad' : 'ok', hint: '4.0~10.0' },
+      { cat: '혈액 · 갑상선 · 요검사', key: 'plt', name: '혈소판(PLT)', unit: '10³/μL', judge: v => (v < 150 || v > 450) ? 'bad' : 'ok', hint: '150~450' },
+      { cat: '혈액 · 갑상선 · 요검사', key: 'tsh', name: 'TSH', unit: 'μIU/mL', judge: v => (v < 0.4 || v > 4.5) ? 'bad' : 'ok', hint: '0.4~4.5' },
+      { cat: '혈액 · 갑상선 · 요검사', key: 'upro', name: '요단백', unit: '텍스트', text: true, judgeText: t => /음성|-|neg/i.test(t) ? 'ok' : t ? 'bad' : 'none', hint: '음성(-)' },
+      { cat: '혈액 · 갑상선 · 요검사', key: 'ubld', name: '요잠혈', unit: '텍스트', text: true, judgeText: t => /음성|-|neg/i.test(t) ? 'ok' : t ? 'bad' : 'none', hint: '음성(-)' }
+    ];
+
+    let frames = []; // { id, dataUrl, origUrl, time, sharpness, selected }
+    let stream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+    let currentMaskIdx = -1;
+
+    const $ = id => document.getElementById(id);
+
+    // 2. 결과 표 초기화
+    function renderResultsForm(values = {}) {
+      const container = $('resultsContainer');
+      container.innerHTML = '';
+      let lastCat = '';
+      ITEMS.forEach(item => {
+        if (item.cat !== lastCat) {
+          lastCat = item.cat;
+          const h = document.createElement('div');
+          h.className = 'cat-title';
+          h.textContent = item.cat;
+          container.appendChild(h);
+        }
+        const row = document.createElement('div');
+        row.className = 'result-row';
+        const val = values[item.key] ?? '';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:600;">${item.name}</div>
+            <div style="font-size:11px; color:var(--muted);">${item.unit} · 참고 ${item.hint}</div>
+          </div>
+          <input type="${item.text ? 'text' : 'number'}" step="any" data-key="${item.key}" value="${val}" placeholder="-" />
+          <span class="badge b-none" id="badge_${item.key}">미입력</span>
+        `;
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', updateBadges);
+      });
+      updateBadges();
+    }
+
+    function updateBadges() {
+      let bad = 0, warn = 0, ok = 0;
+      ITEMS.forEach(item => {
+        const inp = document.querySelector(`input[data-key="${item.key}"]`);
+        const badge = $(`badge_${item.key}`);
+        const raw = inp.value.trim();
+        let state = 'none';
+        if (raw !== '') {
+          if (item.text) {
+            state = item.judgeText(raw);
+          } else {
+            const num = parseFloat(raw);
+            if (!isNaN(num)) state = item.judge(num);
+          }
+        }
+        badge.className = 'badge ' + (state === 'bad' ? 'b-bad' : state === 'warn' ? 'b-warn' : state === 'ok' ? 'b-ok' : 'b-none');
+        badge.textContent = state === 'bad' ? '이상' : state === 'warn' ? '주의' : state === 'ok' ? '정상' : '미입력';
+        if (state === 'bad') bad++;
+        else if (state === 'warn') warn++;
+        else if (state === 'ok') ok++;
+      });
+      $('cntBad').textContent = bad;
+      $('cntWarn').textContent = warn;
+      $('cntOk').textContent = ok;
+    }
+
+    // 3. 카메라 라이브 녹화 및 파일 입력
+    $('startLiveCamBtn').addEventListener('click', async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        });
+        $('liveVideo').srcObject = stream;
+        $('cameraBox').classList.add('active');
+      } catch (err) {
+        alert('카메라를 열 수 없습니다. HTTPS 환경인지와 카메라 권한을 확인해 주세요.\n(' + err.message + ')');
+      }
+    });
+
+    $('closeCamBtn').addEventListener('click', stopCamera);
+    function stopCamera() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      clearInterval(recInterval);
+      $('recBadge').classList.remove('on');
+      $('cameraBox').classList.remove('active');
+    }
+
+    $('toggleRecBtn').addEventListener('click', () => {
+      if (!stream) return;
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+      recordedChunks = [];
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' :
+                   MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : 'video/mp4';
+      mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        clearInterval(recInterval);
+        $('recBadge').classList.remove('on');
+        $('toggleRecBtn').textContent = '● 녹화 시작';
+        const blob = new Blob(recordedChunks, { type: mime || 'video/webm' });
+        loadVideoBlob(blob);
+        stopCamera();
+      };
+      mediaRecorder.start(250);
+      recSeconds = 0;
+      $('recTimer').textContent = '00:00';
+      $('recBadge').classList.add('on');
+      $('toggleRecBtn').textContent = '■ 녹화 종료';
+      recInterval = setInterval(() => {
+        recSeconds++;
+        const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+        const s = String(recSeconds % 60).padStart(2, '0');
+        $('recTimer').textContent = `${m}:${s}`;
+      }, 1000);
+    });
+
+    [$('videoInput'), $('galleryVideoInput')].forEach(el => {
+      el.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (file) loadVideoBlob(file);
+        e.target.value = '';
+      });
+    });
+
+    function loadVideoBlob(blob) {
+      const url = URL.createObjectURL(blob);
+      const v = $('recordedVideo');
+      v.src = url;
+      $('playerWrap').classList.add('active');
+      v.onloadedmetadata = () => {
+        autoExtractFrames();
+      };
+    }
+
+    // 4. 동영상에서 선명한 핵심 프레임 추출
+    function calcSharpness(ctx, w, h) {
+      const sampleW = 240;
+      const sampleH = Math.max(120, Math.round((h / w) * sampleW));
+      const tmp = document.createElement('canvas');
+      tmp.width = sampleW; tmp.height = sampleH;
+      const tctx = tmp.getContext('2d');
+      tctx.drawImage(ctx.canvas, 0, 0, sampleW, sampleH);
+      const data = tctx.getImageData(0, 0, sampleW, sampleH).data;
+      let sum = 0, count = 0;
+      for (let y = 1; y < sampleH - 1; y += 2) {
+        for (let x = 1; x < sampleW - 1; x += 2) {
+          const i = (y * sampleW + x) * 4;
+          const lum = 0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2];
+          const lumR = 0.299 * data[i+4] + 0.587 * data[i+5] + 0.114 * data[i+6];
+          const lumD = 0.299 * data[i + sampleW*4] + 0.587 * data[i + sampleW*4 + 1] + 0.114 * data[i + sampleW*4 + 2];
+          sum += Math.abs(lum - lumR) + Math.abs(lum - lumD);
+          count++;
+        }
+      }
+      return count ? sum / count : 0;
+    }
+
+    async function autoExtractFrames() {
+      const v = $('recordedVideo');
+      const dur = v.duration;
+      if (!dur || !isFinite(dur)) return;
+
+      setProgress(5, '동영상에서 선명한 페이지를 고르는 중...');
+      frames = [];
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1400 / Math.max(v.videoWidth || 1280, v.videoHeight || 720));
+      canvas.width = Math.round((v.videoWidth || 1280) * scale);
+      canvas.height = Math.round((v.videoHeight || 720) * scale);
+      const ctx = canvas.getContext('2d');
+
+      const step = Math.max(0.8, dur / 14);
+      const candidates = [];
+      for (let t = 0.2; t < dur; t += step) {
+        v.currentTime = Math.min(t, dur - 0.05);
+        await new Promise(r => { v.onseeked = r; });
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        const sharp = calcSharpness(ctx, canvas.width, canvas.height);
+        candidates.push({
+          time: t,
+          sharpness: sharp,
+          dataUrl: canvas.toDataURL('image/jpeg', 0.88)
+        });
+        setProgress(10 + Math.round((t / dur) * 80), `프레임 스캔 중 (${t.toFixed(1)}s / ${dur.toFixed(1)}s)`);
+      }
+
+      // 상위 선명도 프레임 최대 8장 선택 후 시간순 정렬
+      const sorted = [...candidates].sort((a, b) => b.sharpness - a.sharpness).slice(0, 8).sort((a, b) => a.time - b.time);
+      frames = sorted.map((c, idx) => ({
+        id: Date.now() + idx,
+        time: c.time,
+        sharpness: c.sharpness,
+        dataUrl: c.dataUrl,
+        origUrl: c.dataUrl,
+        selected: true
+      }));
+      renderFrames();
+      setProgress(100, `선명한 페이지 ${frames.length}장을 뽑았습니다.`);
+      setTimeout(() => setProgress(0, ''), 1600);
+    }
+
+    $('autoExtractBtn').addEventListener('click', autoExtractFrames);
+    $('captureCurrentBtn').addEventListener('click', () => {
+      const v = $('recordedVideo');
+      if (!v.videoWidth) return;
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, 1400 / Math.max(v.videoWidth, v.videoHeight));
+      canvas.width = Math.round(v.videoWidth * scale);
+      canvas.height = Math.round(v.videoHeight * scale);
+      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL('image/jpeg', 0.9);
+      frames.push({ id: Date.now(), time: v.currentTime, sharpness: 99, dataUrl: url, origUrl: url, selected: true });
+      renderFrames();
+    });
+
+    function renderFrames() {
+      const grid = $('framesGrid');
+      if (!frames.length) {
+        grid.innerHTML = '<div class="hint" style="grid-column:1/-1; margin:0;">추출된 프레임이 없습니다.</div>';
+        $('runLocalOcrBtn').disabled = true;
+        $('runAiVisionBtn').disabled = true;
+        return;
+      }
+      grid.innerHTML = '';
+      frames.forEach((f, idx) => {
+        const div = document.createElement('div');
+        div.className = 'frame-item' + (f.selected ? ' selected' : '');
+        div.innerHTML = `
+          <img src="${f.dataUrl}" alt="frame" />
+          <div class="frame-check">${f.selected ? '✓' : ''}</div>
+          <button class="frame-mask-btn" data-idx="${idx}">가림</button>
+          <div class="frame-meta"><span>${f.time.toFixed(1)}s</span><span>선명 ${Math.round(f.sharpness)}</span></div>
+        `;
+        div.addEventListener('click', e => {
+          if (e.target.classList.contains('frame-mask-btn')) {
+            e.stopPropagation();
+            openMaskModal(idx);
+            return;
+          }
+          f.selected = !f.selected;
+          renderFrames();
+        });
+        grid.appendChild(div);
+      });
+      const hasSel = frames.some(f => f.selected);
+      $('runLocalOcrBtn').disabled = !hasSel;
+      $('runAiVisionBtn').disabled = !hasSel;
+    }
+
+    // 5. 개인정보 드래그 마스킹
+    function openMaskModal(idx) {
+      currentMaskIdx = idx;
+      const canvas = $('maskCanvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = frames[idx].dataUrl;
+      $('maskDialog').showModal();
+    }
+
+    (() => {
+      const canvas = $('maskCanvas');
+      const ctx = canvas.getContext('2d');
+      let drawing = false;
+      function pos(e) {
+        const r = canvas.getBoundingClientRect();
+        const t = e.touches ? e.touches[0] : e;
+        return {
+          x: (t.clientX - r.left) * (canvas.width / r.width),
+          y: (t.clientY - r.top) * (canvas.height / r.height)
+        };
+      }
+      function start(e) { drawing = true; draw(e); }
+      function end() { drawing = false; }
+      function draw(e) {
+        if (!drawing) return;
+        e.preventDefault();
+        const p = pos(e);
+        ctx.fillStyle = '#111827';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(18, canvas.width * 0.025), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', draw);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', draw, { passive: false });
+      canvas.addEventListener('touchend', end);
+    })();
+
+    $('resetMaskBtn').addEventListener('click', () => {
+      if (currentMaskIdx < 0) return;
+      frames[currentMaskIdx].dataUrl = frames[currentMaskIdx].origUrl;
+      openMaskModal(currentMaskIdx);
+    });
+    $('applyMaskBtn').addEventListener('click', () => {
+      if (currentMaskIdx >= 0) {
+        frames[currentMaskIdx].dataUrl = $('maskCanvas').toDataURL('image/jpeg', 0.9);
+        renderFrames();
+      }
+      $('maskDialog').close();
+    });
+
+    // 6. 무료 로컬 기기 OCR (Tesseract.js) + 정규식 파싱
+    $('runLocalOcrBtn').addEventListener('click', async () => {
+      const sel = frames.filter(f => f.selected);
+      if (!sel.length) return;
+      if (typeof Tesseract === 'undefined') {
+        alert('OCR 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        return;
+      }
+      setProgress(5, '한국어/영어 OCR 엔진 준비 중 (첫 실행은 10~20초 걸릴 수 있습니다)...');
+      let fullText = '';
+      for (let i = 0; i < sel.length; i++) {
+        setProgress(Math.round(((i + 0.2) / sel.length) * 90), `페이지 ${i + 1} / ${sel.length} 읽는 중...`);
+        const res = await Tesseract.recognize(sel[i].dataUrl, 'kor+eng');
+        fullText += `\n--- [페이지 ${i + 1}] ---\n` + res.data.text;
+      }
+      $('rawOcrText').value = fullText.trim();
+      parseOcrText(fullText);
+      setProgress(100, '기기 OCR 분석 완료! 인식된 수치를 확인해 주세요.');
+      setTimeout(() => setProgress(0, ''), 2000);
+    });
+
+    function parseOcrText(text) {
+      const clean = text.replace(/,/g, '');
+      const setVal = (key, val) => {
+        if (val == null) return;
+        const inp = document.querySelector(`input[data-key="${key}"]`);
+        if (inp && !inp.value) inp.value = val;
+      };
+
+      const bp = clean.match(/(?:혈압|BP)[^\d]{0,15}(\d{2,3})\s*[\/~]\s*(\d{2,3})/i);
+      if (bp) { setVal('sbp', bp[1]); setVal('dbp', bp[2]); }
+
+      const patterns = {
+        bmi: /(?:체질량지수|BMI)[^\d]{0,15}(\d{2}\.?\d?)/i,
+        waist: /(?:허리둘레)[^\d]{0,15}(\d{2,3}\.?\d?)/i,
+        fpg: /(?:공복혈당|혈당|Glucose|FBS)[^\d]{0,18}(\d{2,3})/i,
+        hba1c: /(?:당화혈색소|HbA1c|A1C)[^\d]{0,15}(\d{1,2}\.\d)/i,
+        tc: /(?:총\s*콜레스테롤|Total\s*Cholesterol)[^\d]{0,18}(\d{2,3})/i,
+        hdl: /(?:HDL[^\d]{0,18})(\d{2,3})/i,
+        tg: /(?:중성지방|Triglyceride|TG)[^\d]{0,18}(\d{2,4})/i,
+        ldl: /(?:LDL[^\d]{0,18})(\d{2,3})/i,
+        ast: /(?:AST|SGOT)[^\d]{0,18}(\d{1,3})/i,
+        alt: /(?:ALT|SGPT)[^\d]{0,18}(\d{1,3})/i,
+        ggt: /(?:감마|GTP|GGT)[^\d]{0,18}(\d{1,4})/i,
+        cr: /(?:크레아티닌|Creatinine)[^\d]{0,18}(\d\.\d{1,2})/i,
+        egfr: /(?:사구체여과율|eGFR|GFR)[^\d]{0,18}(\d{1,3}\.?\d?)/i,
+        ua: /(?:요산|Uric\s*Acid)[^\d]{0,18}(\d{1,2}\.\d)/i,
+        hb: /(?:혈색소|헤모글로빈|Hemoglobin|Hb)[^\d]{0,18}(\d{1,2}\.\d)/i,
+        wbc: /(?:백혈구|WBC)[^\d]{0,18}(\d{1,2}\.\d{1,2})/i,
+        plt: /(?:혈소판|Platelet|PLT)[^\d]{0,18}(\d{2,3})/i,
+        tsh: /(?:TSH)[^\d]{0,18}(\d{1,2}\.\d{1,2})/i
+      };
+      for (const [k, re] of Object.entries(patterns)) {
+        const m = clean.match(re);
+        if (m) setVal(k, m[1]);
+      }
+      const upro = clean.match(/요단백[^\n]{0,15}(음성|양성|약양성|\+{1,3}|-)/);
+      if (upro) setVal('upro', upro[1]);
+      const ubld = clean.match(/요잠혈[^\n]{0,15}(음성|양성|약양성|\+{1,3}|-)/);
+      if (ubld) setVal('ubld', ubld[1]);
+
+      updateBadges();
+    }
+
+    // 7. AI 비전 정밀 분석 (Gemini / OpenAI)
+    $('runAiVisionBtn').addEventListener('click', async () => {
+      const sel = frames.filter(f => f.selected);
+      if (!sel.length) return;
+      const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
+      const apiKey = localStorage.getItem('checkup_ai_key') || '';
+      if (!apiKey) {
+        $('settingsDialog').showModal();
+        return;
+      }
+
+      const prompt = `당신은 내과 의사를 돕는 건강검진 결과 정리 도우미입니다. 첨부된 건강검진 결과지 사진들에서 수치를 정확히 읽어 아래 JSON 형식으로만 답하세요. 없는 항목은 null로 두세요.
+{
+  "examTitle": "검진일과 기관명(있으면)",
+  "values": {
+    "sbp": number|null, "dbp": number|null, "bmi": number|null, "waist": number|null,
+    "fpg": number|null, "hba1c": number|null,
+    "tc": number|null, "hdl": number|null, "tg": number|null, "ldl": number|null,
+    "ast": number|null, "alt": number|null, "ggt": number|null, "cr": number|null, "egfr": number|null, "ua": number|null,
+    "hb": number|null, "wbc": number|null, "plt": number|null, "tsh": number|null,
+    "upro": string|null, "ubld": string|null
+  },
+  "imagingNotes": "흉부X선, 복부초음파, 위·대장내시경, 갑상선초음파 등 영상/내시경 소견 요약",
+  "summaryNotes": "이상 소견 및 임상적 요약(간결히)"
+}`;
+
+      try {
+        setProgress(25, `${provider === 'gemini' ? 'Gemini' : 'OpenAI'} 비전으로 결과지를 분석하는 중...`);
+        let jsonText = '';
+        if (provider === 'gemini') {
+          const parts = [{ text: prompt }];
+          sel.forEach(f => {
+            parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.dataUrl.split(',')[1] } });
+          });
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error?.message || 'Gemini 호출 실패');
+          jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        } else {
+          const content = [{ type: 'text', text: prompt }];
+          sel.forEach(f => content.push({ type: 'image_url', image_url: { url: f.dataUrl } }));
+          const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+            body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content }], response_format: { type: 'json_object' } })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error?.message || 'OpenAI 호출 실패');
+          jsonText = data.choices?.[0]?.message?.content || '';
+        }
+
+        const parsed = JSON.parse(jsonText.replace(/```json|```/g, '').trim());
+        if (parsed.examTitle && !$('examTitle').value) $('examTitle').value = parsed.examTitle;
+        if (parsed.values) {
+          for (const [k, v] of Object.entries(parsed.values)) {
+            if (v !== null && v !== undefined) {
+              const inp = document.querySelector(`input[data-key="${k}"]`);
+              if (inp) inp.value = v;
+            }
+          }
+        }
+        if (parsed.imagingNotes) $('imagingNotes').value = parsed.imagingNotes;
+        if (parsed.summaryNotes) $('summaryNotes').value = parsed.summaryNotes;
+        updateBadges();
+        setProgress(100, 'AI 정밀 정리가 끝났습니다!');
+        setTimeout(() => setProgress(0, ''), 2000);
+      } catch (err) {
+        setProgress(0, '오류: ' + err.message);
+      }
+    });
+
+    // 8. 설정, 복사, CSV, 기록 저장
+    $('openSettingsBtn').addEventListener('click', () => {
+      $('aiProvider').value = localStorage.getItem('checkup_ai_provider') || 'gemini';
+      $('aiApiKey').value = localStorage.getItem('checkup_ai_key') || '';
+      $('settingsDialog').showModal();
+    });
+    $('closeSettingsBtn').addEventListener('click', () => $('settingsDialog').close());
+    $('saveSettingsBtn').addEventListener('click', () => {
+      localStorage.setItem('checkup_ai_provider', $('aiProvider').value);
+      localStorage.setItem('checkup_ai_key', $('aiApiKey').value.trim());
+      $('settingsDialog').close();
+    });
+
+    function collectData() {
+      const values = {};
+      ITEMS.forEach(item => {
+        const v = document.querySelector(`input[data-key="${item.key}"]`).value.trim();
+        if (v !== '') values[item.key] = v;
+      });
+      return {
+        id: Date.now(),
+        title: $('examTitle').value.trim() || new Date().toISOString().slice(0, 10) + ' 검진',
+        values,
+        imagingNotes: $('imagingNotes').value.trim(),
+        summaryNotes: $('summaryNotes').value.trim()
+      };
+    }
+
+    $('copyReportBtn').addEventListener('click', async () => {
+      const d = collectData();
+      const lines = [`[${d.title}]`];
+      ITEMS.forEach(item => {
+        const v = d.values[item.key];
+        if (v !== undefined) {
+          const badge = $(`badge_${item.key}`).textContent;
+          lines.push(`- ${item.name}: ${v} ${item.text ? '' : item.unit} (${badge})`.trim());
+        }
+      });
+      if (d.imagingNotes) lines.push(`\n[영상/내시경 소견]\n${d.imagingNotes}`);
+      if (d.summaryNotes) lines.push(`\n[핵심 요약]\n${d.summaryNotes}`);
+      await navigator.clipboard.writeText(lines.join('\n'));
+      alert('검진 결과 요약을 복사했습니다.');
+    });
+
+    $('exportCsvBtn').addEventListener('click', () => {
+      const d = collectData();
+      const rows = [['항목', '수치', '단위', '판정']];
+      ITEMS.forEach(item => {
+        const v = d.values[item.key] ?? '';
+        const b = $(`badge_${item.key}`).textContent;
+        rows.push([item.name, v, item.unit, b]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `checkup_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    });
+
+    $('saveHistoryBtn').addEventListener('click', () => {
+      const d = collectData();
+      const list = JSON.parse(localStorage.getItem('checkup_history') || '[]');
+      list.unshift(d);
+      localStorage.setItem('checkup_history', JSON.stringify(list.slice(0, 30)));
+      renderHistory();
+      alert('이 기기에 저장되었습니다.');
+    });
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem('checkup_history') || '[]');
+      const box = $('historyTab');
+      if (!list.length) {
+        box.innerHTML = '<p class="hint" style="margin:6px 0 0;">저장된 검진 기록이 없습니다.</p>';
+        return;
+      }
+      box.innerHTML = '';
+      list.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+        row.innerHTML = `
+          <div><b>${item.title}</b><div style="font-size:11.5px; color:var(--muted);">입력 항목 ${Object.keys(item.values).length}개</div></div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-outline btn-sm" data-load="${idx}">불러오기</button>
+            <button class="btn btn-outline btn-sm" data-del="${idx}">삭제</button>
+          </div>
+        `;
+        row.querySelector('[data-load]').addEventListener('click', () => {
+          $('examTitle').value = item.title;
+          renderResultsForm(item.values);
+          $('imagingNotes').value = item.imagingNotes || '';
+          $('summaryNotes').value = item.summaryNotes || '';
+        });
+        row.querySelector('[data-del]').addEventListener('click', () => {
+          list.splice(idx, 1);
+          localStorage.setItem('checkup_history', JSON.stringify(list));
+          renderHistory();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        $('historyTab').style.display = btn.dataset.tab === 'historyTab' ? 'block' : 'none';
+        $('rawOcrTab').style.display = btn.dataset.tab === 'rawOcrTab' ? 'block' : 'none';
+      });
+    });
+
+    function setProgress(pct, msg) {
+      $('progressBar').classList.toggle('active', pct > 0);
+      $('progressFill').style.width = pct + '%';
+      $('statusText').textContent = msg;
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    renderResultsForm();
+    renderHistory();
+  </script>
+</body>
+</html>

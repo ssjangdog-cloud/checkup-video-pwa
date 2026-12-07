@@ -1,0 +1,18 @@
+{
+  "name": "검진결과 동영상 스캐너",
+  "short_name": "검진스캐너",
+  "description": "종합 건강검진 결과지를 동영상으로 촬영해 핵심 장면을 추출하고 검사 수치를 정리하는 PWA",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f52ba",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
