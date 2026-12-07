@@ -222,13 +222,15 @@
         <button class="btn btn-teal" id="copyBtn" style="flex:2;">📋 전체 텍스트 복사</button>
         <button class="btn btn-outline" id="clearBtn" style="flex:1;">🗑️ 비우기</button>
       </div>
-      <div class="btn-row" style="margin-top:8px;">
-        <button class="btn btn-primary btn-sm" id="sendDriveBtn">☁️ 구글 드라이브로 보내기</button>
-        <button class="btn btn-outline btn-sm" id="sendHanmailBtn">📧 한메일로 보내기</button>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
+        <button class="btn btn-primary btn-sm" id="sendDriveBtn">☁️ 드라이브</button>
+        <button class="btn btn-outline btn-sm" id="sendHanmailBtn">📧 한메일</button>
+        <button class="btn btn-sm" id="sendKakaoBtn" style="background:#FEE500; color:#191919;">💬 카톡</button>
       </div>
       <p class="hint" style="margin:8px 0 0; font-size:11.5px;">
-        · 구글 드라이브: 공유 창에서 <b>Drive</b>를 누르면 텍스트 파일(.txt)로 바로 저장됩니다.<br/>
-        · 한메일: 메일 앱이 <b>ssjang@hanmail.net</b> 수신·본문이 채워진 상태로 열립니다.
+        · 드라이브: 공유 창에서 <b>Drive</b>를 누르면 텍스트 파일(.txt)로 저장됩니다.<br/>
+        · 한메일: <b>ssjang@hanmail.net</b> 수신·본문이 채워진 메일 창이 열립니다.<br/>
+        · 카톡: 공유 창에서 <b>카카오톡 → 나와의 채팅</b>을 고르면 텍스트로 바로 전송됩니다.
       </p>
     </section>
   </main>
@@ -696,6 +698,27 @@
       try { await navigator.clipboard.writeText(txt); } catch (_) {}
       const body = encodeURIComponent(safeBody);
       window.location.href = `mailto:ssjang@hanmail.net?subject=${subject}&body=${body}`;
+    });
+
+    $('sendKakaoBtn').addEventListener('click', async () => {
+      const txt = $('resultText').value.trim();
+      if (!txt) {
+        alert('보낼 내용이 없습니다.');
+        return;
+      }
+      try { await navigator.clipboard.writeText(txt); } catch (_) {}
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: '검진결과 정리',
+            text: txt
+          });
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+      alert('텍스트가 복사되었습니다. 카카오톡 나와의 채팅에 붙여넣어 주세요.');
     });
 
     $('openSettingsBtn').addEventListener('click', () => {
