@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v23</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v24</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -287,11 +287,11 @@
       <details style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
         <summary style="font-size:13px; font-weight:700; color:var(--primary); cursor:pointer;">💊 각인 · 모양 직접 입력해서 약 찾기</summary>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
-          <input type="text" id="manualImprintFront" placeholder="앞면 각인 (예: DW FX40)" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
-          <input type="text" id="manualImprintBack" placeholder="뒷면 각인 (선택)" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="text" id="manualImprintFront" placeholder="앞면 각인 (예: DW FX40)" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="text" id="manualImprintBack" placeholder="뒷면 각인 (선택)" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
-          <select id="manualPillColor" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
+          <select id="manualPillColor" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
             <option value="">색상 (전체)</option>
             <option value="하양">하양</option>
             <option value="노랑">노랑</option>
@@ -310,7 +310,7 @@
             <option value="검정">검정</option>
             <option value="투명">투명</option>
           </select>
-          <select id="manualPillShape" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
+          <select id="manualPillShape" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
             <option value="">모양 (전체)</option>
             <option value="원형">원형</option>
             <option value="타원형">타원형</option>
@@ -1031,9 +1031,63 @@
         etcOtc: p.otc || '',
         cls: p.cls || '',
         ingrName: p.ingrKo || p.ingr || '',
+        shape: p.shape || '',
+        form: p.form || '',
+        color: p.color || '',
+        front: p.front || '',
+        back: p.back || '',
+        lineF: p.lineF || '',
+        lineB: p.lineB || '',
+        chart: p.chart || '',
         url: `https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=${p.seq}`
       }));
       return rankNedrugHits(hits, rawName);
+    }
+
+    function searchPillDbByPtpFragments(db, d) {
+      if (!db.length) return [];
+      const frags = []
+        .concat(Array.isArray(d.ptpFragments) ? d.ptpFragments : [])
+        .concat(d.name ? [d.name] : [])
+        .map(s => String(s || '').replace(/정$|캡슐$|서방정$|밀리그램|mg/gi, '').trim())
+        .filter(s => s.length >= 2);
+      if (!frags.length) return [];
+
+      const scored = [];
+      for (const p of db) {
+        const pname = (p.name || '').toUpperCase();
+        const peng = (p.eng || '').toUpperCase();
+        const pentp = (p.entp || '').toUpperCase();
+        let score = 0;
+        for (const fg of frags) {
+          const u = fg.toUpperCase();
+          if (pname.includes(u)) score += 120 + u.length * 10;
+          else if (peng.includes(u)) score += 80 + u.length * 5;
+          else if (pentp.includes(u)) score += 20;
+        }
+        if (score === 0) continue;
+        if (d.shape && p.shape && p.shape.includes(d.shape)) score += 25;
+        if (d.color && p.color && p.color.includes(d.color)) score += 15;
+        scored.push({ p, score });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, 3).map(x => ({
+        itemSeq: x.p.seq,
+        itemName: x.p.name,
+        entpName: x.p.entp || '',
+        etcOtc: x.p.otc || '',
+        cls: x.p.cls || '',
+        ingrName: x.p.ingrKo || x.p.ingr || '',
+        shape: x.p.shape || '',
+        form: x.p.form || '',
+        color: x.p.color || '',
+        front: x.p.front || '',
+        back: x.p.back || '',
+        lineF: x.p.lineF || '',
+        lineB: x.p.lineB || '',
+        chart: x.p.chart || '',
+        url: `https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=${x.p.seq}`
+      }));
     }
 
     function formatPillDetailLines(h, prefixLabel) {
@@ -1062,7 +1116,9 @@
         setProgress(60 + ((i + 1) / drugs.length) * 35, `의약품 DB 대조 중... (${i + 1}/${drugs.length})`);
         if (d.kind === 'pill') {
           const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
+          const ptpStr = Array.isArray(d.ptpFragments) && d.ptpFragments.length ? d.ptpFragments.join(', ') : '';
           const queryCond = [
+            ptpStr ? `PTP글자:${ptpStr}` : '',
             `각인:${imprint}`,
             d.color ? `색상:${d.color}` : '',
             (d.shape || d.form) ? `형태:${`${d.shape || ''} ${d.form || ''}`.trim()}` : '',
@@ -1071,8 +1127,20 @@
           ].filter(Boolean).join(' · ');
           const parts = [`${i + 1}. [낱알 검색조건] ${queryCond}`];
 
+          // 0순위: PTP 포장 인쇄 글자 조각이 있으면 가장 먼저 매칭
+          let hits = searchPillDbByPtpFragments(pillDb, d);
+          if (!hits.length && hasRelay && ptpStr) {
+            for (const fg of d.ptpFragments) {
+              const q = cleanDrugQuery(fg);
+              if (q.length >= 2) {
+                hits = rankNedrugHits(await lookupNedrug(q, 'detail'), fg);
+                if (hits.length) break;
+              }
+            }
+          }
+
           // 1순위: 식약처 전체 낱알식별 DB(25,521건) 각인+색상+모양 직접 매칭
-          let hits = searchPillDbByImprint(pillDb, d);
+          if (!hits.length) hits = searchPillDbByImprint(pillDb, d);
 
           // 2순위: DB에 없거나 로드 실패 시 구글 검색 그라운딩 + nedrug 폴백
           if (!hits.length) {
@@ -1238,9 +1306,10 @@
 1) 건강검진 결과지가 보이면:
 - 분류 제목, 판정 문구, 임상적 해석이나 코멘트(요약)는 절대 추가하지 말고, 보이는 항목명과 결과치(단위 포함), 사진에 적힌 참고치만 그대로 적으세요.
 - 이상/경계 필터링용 flag("bad", "warn", "ok")와 나이·성별(meta)을 채우세요.
-2) 약봉투 · 처방전 · 약통 · 낱알이 보이면:
-- drugs 배열에 약품 정보를 넣으세요. 한 사진에 알약이 여러 개면 각각 따로 항목을 만들고, 여러 장이 같은 알약 1개의 앞뒤면이면 하나로 합치세요.
-- 낱알의 각인은 0/O, 1/I, 5/S, 2/Z, 8/B를 헷갈리지 않게 아주 주의 깊게 읽고, 분할선(-/+)이나 제약사 마크·로고가 보이면 함께 적으세요.
+2) 약봉투 · 처방전 · 약통 · PTP 포장 · 낱알이 보이면:
+- drugs 배열에 약품 정보를 넣으세요. 한 사진에 알약이 여러 개면 각각 따로 항목을 만들고, 여러 장이 같은 약 1개의 앞뒤면(예: 앞면 알약 + 뒷면 PTP 은박지)이면 반드시 하나로 합치세요.
+- PTP 은박지 뒷면에 약 이름이 일부 잘려서 보이더라도(예: "르믹스", "타이레", "Alfasigma S.p.A.") 보이는 글자 조각들을 ptpFragments 배열에 빠짐없이 적으세요.
+- 낱알의 각인은 0/O, 1/I, 5/S, 2/Z, 8/B를 헷갈리지 않게 주의 깊게 읽고, 분할선(-/+)이나 제약사 마크·로고가 보이면 함께 적으세요.
 - 환자 이름/주민번호 등 개인정보는 절대 포함하지 마세요.
 
 {
@@ -1257,11 +1326,12 @@
   "drugs": [
     {
       "kind": "label 또는 pill",
-      "name": "약봉투/처방전/약통에 적힌 약품명과 함량 (낱알이면 빈 문자열)",
+      "name": "약봉투/처방전/약통에 적힌 약품명과 함량 (낱알/PTP면 빈 문자열)",
       "dosage": "복용법/횟수/일수 (없으면 빈 문자열)",
+      "ptpFragments": ["PTP 포장에 적힌 약 이름 조각이나 영문·제조사명 (예: 르믹스, Alfasigma)"],
       "imprintFront": "낱알 앞면 각인 (약봉투면 빈 문자열)",
       "imprintBack": "낱알 뒷면 각인",
-      "color": "하양|노랑|분홍|빨강|갈색|연두|초록|청록|파랑|남색|자주|보라|회색|검정|투명",
+      "color": "하양|노랑|주황|분홍|빨강|갈색|연두|초록|청록|파랑|남색|자주|보라|회색|검정|투명",
       "shape": "원형|타원형|장방형|반원형|삼각형|사각형|마름모형|오각형|육각형|팔각형|기타",
       "form": "정제|경질캡슐|연질캡슐|기타",
       "scoreLine": "없음 또는 - 또는 +",
