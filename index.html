@@ -186,11 +186,35 @@
 </head>
 <body>
   <header>
-    <h1>🩺 검진결과 동영상 스캐너 <span style="font-size:11px; opacity:0.8; font-weight:500;">v15</span></h1>
-    <button class="icon-btn" id="openSettingsBtn">⚙️ AI 설정</button>
+    <h1>🩺 검진결과 동영상 스캐너 <span style="font-size:11px; opacity:0.8; font-weight:500;">v16</span></h1>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
+      <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
+    </div>
   </header>
 
-  <main>
+  <!-- PC 실시간 수신 전용 화면 -->
+  <main id="pcReceiverMain" style="display:none; max-width:920px;">
+    <section class="card">
+      <div class="step-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <span>🖥️ 진료실 PC 실시간 수신 화면</span>
+        <span id="pcPollStatus" style="font-size:12px; font-weight:600; color:var(--teal);">⏳ 연결 확인 중...</span>
+      </div>
+      <p class="hint" id="pcLastUpdatedHint" style="margin-bottom:8px;">
+        폰에서 '🖥️ PC 화면으로 바로 보내기'를 누르면 1~2초 안에 아래에 자동으로 뜹니다.
+      </p>
+      <textarea class="result-box" id="pcReceivedText" style="min-height:420px; font-size:15px;" placeholder="폰에서 결과를 보내면 여기에 바로 표시됩니다."></textarea>
+      <div style="display:flex; gap:8px; margin-top:12px; align-items:center; flex-wrap:wrap;">
+        <button class="btn btn-teal" id="pcCopyBtn" style="flex:2; min-width:160px;">📋 전체 텍스트 복사</button>
+        <label style="font-size:12.5px; font-weight:600; color:var(--muted); display:flex; align-items:center; gap:5px; cursor:pointer; padding:0 6px;">
+          <input type="checkbox" id="pcAutoCopyChk" /> 새 결과 오면 자동 복사
+        </label>
+        <button class="btn btn-outline" id="exitPcModeBtn" style="flex:1; min-width:130px;">📱 스캐너로</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="scannerMain">
     <!-- STEP 1: 동영상 & 사진 촬영/불러오기 -->
     <section class="card">
       <div class="step-title"><span class="step-badge">1</span> 결과지 동영상 · 사진 올리기</div>
@@ -275,6 +299,9 @@
         <button class="btn btn-teal" id="copyBtn" style="flex:2;">📋 전체 텍스트 복사</button>
         <button class="btn btn-outline" id="clearBtn" style="flex:1;">🗑️ 비우기</button>
       </div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-primary full" id="sendPcBtn">🖥️ PC 화면으로 바로 보내기</button>
+      </div>
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
         <button class="btn btn-primary btn-sm" id="sendDriveBtn">☁️ 드라이브</button>
         <button class="btn btn-outline btn-sm" id="sendHanmailBtn">📧 한메일</button>
@@ -290,12 +317,11 @@
     </section>
   </main>
 
-  <!-- AI 설정 모달 -->
+  <!-- AI · PC 연결 설정 모달 -->
   <dialog id="settingsDialog">
-    <h3 style="margin:0 0 8px;">⚙️ AI 항목별 정리 설정</h3>
+    <h3 style="margin:0 0 8px;">⚙️ 설정</h3>
     <p class="hint">
-      API 키는 이 기기 브라우저(localStorage)에만 저장되며 선택한 AI 제공사로 직접 요청합니다.
-      표·수치가 많은 종합검진 결과지는 AI 정리가 훨씬 정확합니다.
+      API 키와 PC 연결 주소는 이 기기 브라우저(localStorage)에만 저장됩니다.
     </p>
     <div class="field">
       <label>AI 제공사</label>
@@ -305,8 +331,17 @@
       </select>
     </div>
     <div class="field">
-      <label>API 키</label>
+      <label>AI API 키</label>
       <input type="password" id="aiApiKey" placeholder="AIza... 또는 sk-..." />
+    </div>
+    <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
+    <div class="field">
+      <label>🖥️ PC 실시간 전송 웹앱 주소 (Apps Script)</label>
+      <input type="text" id="pcEndpointInput" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <div class="field">
+      <label>PC 전송 비밀 토큰</label>
+      <input type="password" id="pcTokenInput" placeholder="토큰 입력" />
     </div>
     <div class="btn-row">
       <button class="btn btn-outline" id="closeSettingsBtn">닫기</button>
@@ -1184,14 +1219,136 @@
     $('openSettingsBtn').addEventListener('click', () => {
       $('aiProvider').value = localStorage.getItem('checkup_ai_provider') || 'gemini';
       $('aiApiKey').value = localStorage.getItem('checkup_ai_key') || '';
+      $('pcEndpointInput').value = localStorage.getItem('checkup_pc_ep') || '';
+      $('pcTokenInput').value = localStorage.getItem('checkup_pc_tk') || '';
       $('settingsDialog').showModal();
     });
     $('closeSettingsBtn').addEventListener('click', () => $('settingsDialog').close());
     $('saveSettingsBtn').addEventListener('click', () => {
       localStorage.setItem('checkup_ai_provider', $('aiProvider').value);
       localStorage.setItem('checkup_ai_key', $('aiApiKey').value.trim());
+      localStorage.setItem('checkup_pc_ep', $('pcEndpointInput').value.trim());
+      localStorage.setItem('checkup_pc_tk', $('pcTokenInput').value.trim());
       $('settingsDialog').close();
+      if (pcPollTimer) pollPcOnce();
     });
+
+    // PC 실시간 전송 및 수신 화면
+    let pcPollTimer = null;
+    let lastReceivedId = '';
+
+    $('sendPcBtn').addEventListener('click', async () => {
+      const txt = getExportText();
+      if (!txt) {
+        alert('보낼 내용이 없습니다.');
+        return;
+      }
+      const ep = localStorage.getItem('checkup_pc_ep') || '';
+      const tk = localStorage.getItem('checkup_pc_tk') || '';
+      if (!ep || !tk) {
+        alert('먼저 PC 연결 주소와 토큰을 설정해 주세요.');
+        $('openSettingsBtn').click();
+        return;
+      }
+      const btn = $('sendPcBtn');
+      const orig = btn.textContent;
+      try {
+        btn.disabled = true;
+        btn.textContent = 'PC로 전송 중...';
+        const resp = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ token: tk, id: String(Date.now()), text: txt })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || '전송 실패');
+        btn.textContent = '✅ PC 화면에 전송됨!';
+        setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2200);
+      } catch (err) {
+        btn.textContent = orig;
+        btn.disabled = false;
+        alert('PC 전송 중 오류가 발생했습니다: ' + err.message);
+      }
+    });
+
+    async function pollPcOnce() {
+      const ep = localStorage.getItem('checkup_pc_ep') || '';
+      const tk = localStorage.getItem('checkup_pc_tk') || '';
+      if (!ep || !tk) {
+        $('pcPollStatus').textContent = '⚠️ 연결 설정 필요 (우측 상단 설정)';
+        $('pcPollStatus').style.color = 'var(--danger)';
+        return;
+      }
+      try {
+        const resp = await fetch(`${ep}?token=${encodeURIComponent(tk)}&_t=${Date.now()}`);
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || '조회 실패');
+        $('pcPollStatus').textContent = '🟢 실시간 수신 중 (2초마다 확인)';
+        $('pcPollStatus').style.color = 'var(--teal)';
+        if (data.id && data.id !== lastReceivedId) {
+          const isFirstLoad = lastReceivedId === '';
+          lastReceivedId = data.id;
+          $('pcReceivedText').value = data.text || '';
+          const timeStr = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString('ko-KR') : new Date().toLocaleTimeString('ko-KR');
+          $('pcLastUpdatedHint').textContent = `마지막 수신: ${timeStr}`;
+          if (!isFirstLoad) {
+            $('pcReceivedText').style.borderColor = 'var(--teal)';
+            setTimeout(() => { $('pcReceivedText').style.borderColor = 'var(--border)'; }, 1500);
+            if ($('pcAutoCopyChk').checked && data.text) {
+              navigator.clipboard.writeText(data.text).catch(() => {});
+            }
+          }
+        }
+      } catch (err) {
+        $('pcPollStatus').textContent = '⚠️ 연결 확인 중 (' + err.message + ')';
+        $('pcPollStatus').style.color = 'var(--warn)';
+      }
+    }
+
+    function enterPcMode() {
+      $('scannerMain').style.display = 'none';
+      $('pcReceiverMain').style.display = 'block';
+      pollPcOnce();
+      if (!pcPollTimer) pcPollTimer = setInterval(pollPcOnce, 2000);
+    }
+
+    function exitPcMode() {
+      $('pcReceiverMain').style.display = 'none';
+      $('scannerMain').style.display = 'block';
+      if (pcPollTimer) {
+        clearInterval(pcPollTimer);
+        pcPollTimer = null;
+      }
+    }
+
+    $('togglePcModeBtn').addEventListener('click', () => {
+      if ($('pcReceiverMain').style.display === 'none') enterPcMode();
+      else exitPcMode();
+    });
+    $('exitPcModeBtn').addEventListener('click', exitPcMode);
+    $('pcCopyBtn').addEventListener('click', async () => {
+      const txt = $('pcReceivedText').value.trim();
+      if (!txt) return;
+      await navigator.clipboard.writeText(txt);
+      const orig = $('pcCopyBtn').textContent;
+      $('pcCopyBtn').textContent = '✅ 복사 완료!';
+      setTimeout(() => { $('pcCopyBtn').textContent = orig; }, 1600);
+    });
+
+    // URL 파라미터(?ep=...&tk=...&mode=pc) 자동 저장 및 모드 진입
+    (() => {
+      const p = new URLSearchParams(window.location.search);
+      const ep = p.get('ep');
+      const tk = p.get('tk');
+      const mode = p.get('mode');
+      if (ep) localStorage.setItem('checkup_pc_ep', ep);
+      if (tk) localStorage.setItem('checkup_pc_tk', tk);
+      if (ep || tk) {
+        const nextUrl = mode === 'pc' ? `${KAKAO_REDIRECT_URI}?mode=pc` : KAKAO_REDIRECT_URI;
+        history.replaceState({}, '', nextUrl);
+      }
+      if (mode === 'pc') enterPcMode();
+    })();
 
     function setProgress(pct, msg) {
       $('progressBar').classList.toggle('active', pct > 0);
