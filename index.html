@@ -1211,8 +1211,8 @@
         if (!j.ok) return [];
         const hList = Array.isArray(j.healthKr) ? j.healthKr : [];
         const dList = Array.isArray(j.druginfo) ? j.druginfo : [];
-        const hMatch = hList.find(x => itemSeq && x.kfda_code === itemSeq) || hList[0] || null;
-        const dMatch = dList.find(x => hMatch && hMatch.boh_code && x.pp_code === hMatch.boh_code) || dList[0] || null;
+        const hMatch = hList.find(x => itemSeq && x.kfda_code === itemSeq) || hList.find(x => x.drug_name && x.drug_name.includes(q)) || null;
+        const dMatch = dList.find(x => hMatch && hMatch.boh_code && x.pp_code === hMatch.boh_code) || dList.find(x => x.pro_kor_name && x.pro_kor_name.includes(q)) || null;
         const lines = [];
         const count = 1 + (hMatch ? 1 : 0) + (dMatch ? 1 : 0);
         if (count === 3) {
@@ -1226,7 +1226,7 @@
           lines.push(`       ${hMatch.url}`);
         }
         if (dMatch) {
-          const price = dMatch.pp_max_price ? `${Number(dMatch.pp_max_price).toLocaleString()}원` : '';
+          const price = Number(dMatch.pp_max_price) > 0 ? `${Number(dMatch.pp_max_price).toLocaleString()}원` : '';
           const meta = [dMatch.pd_seller_name, dMatch.pp_code ? `보험코드 ${dMatch.pp_code}` : '', price, dMatch.ing_names].filter(Boolean).join(' · ');
           lines.push(`     · 드럭인포: ${dMatch.pro_kor_name}${meta ? ` (${meta})` : ''}`);
           lines.push(`       ${dMatch.url}`);
