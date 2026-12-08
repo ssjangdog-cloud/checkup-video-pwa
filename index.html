@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 검진결과 동영상 스캐너 <span style="font-size:11px; opacity:0.8; font-weight:500;">v16</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v17</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -217,9 +217,9 @@
   <main id="scannerMain">
     <!-- STEP 1: 동영상 & 사진 촬영/불러오기 -->
     <section class="card">
-      <div class="step-title"><span class="step-badge">1</span> 결과지 동영상 · 사진 올리기</div>
+      <div class="step-title"><span class="step-badge">1</span> 결과지 · 약봉투 · 낱알 올리기</div>
       <p class="hint">
-        결과지를 동영상으로 찍거나 사진으로 여러 장 찍어 올리세요. 둘 다 섞어서 한 번에 정리할 수도 있습니다.
+        검진결과지, 약봉투, 처방전, 낱알을 동영상이나 사진으로 찍어 올리세요. AI가 종류를 자동 구별해 각각에 맞게 정리합니다.
       </p>
       <div class="btn-row">
         <button class="btn btn-primary" id="startLiveCamBtn">🎥 동영상 녹화</button>
@@ -281,7 +281,7 @@
 
       <div class="btn-row" style="margin-top:10px;">
         <button class="btn btn-outline" id="runLocalOcrBtn" disabled>🔍 무료 기기 OCR</button>
-        <button class="btn btn-primary" id="runAiVisionBtn" disabled>🤖 AI 항목별 정리</button>
+        <button class="btn btn-primary" id="runAiVisionBtn" disabled>🤖 AI 자동 판별 · 정리</button>
       </div>
     </section>
 
@@ -780,7 +780,85 @@
       if (!onlyAbn && d.findings && d.findings.length) {
         d.findings.forEach(f => lines.push(f));
       }
+      if (!onlyAbn && d.drugText) {
+        if (lines.length) lines.push('');
+        lines.push(d.drugText);
+      }
       return lines.join('\n');
+    }
+
+    async function lookupNedrug(query, mode, shape, color) {
+      const ep = localStorage.getItem('checkup_pc_ep') || '';
+      const tk = localStorage.getItem('checkup_pc_tk') || '';
+      if (!ep || !tk || !query) return [];
+      try {
+        const params = new URLSearchParams({
+          token: tk,
+          action: 'drug',
+          mode: mode || 'detail',
+          q: query,
+          shape: shape || '',
+          color: color || ''
+        });
+        const resp = await fetch(`${ep}?${params.toString()}`);
+        const data = await resp.json();
+        return (data && data.ok && Array.isArray(data.items)) ? data.items : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function cleanDrugQuery(name) {
+      return String(name || '')
+        .replace(/\(.*?\)/g, ' ')
+        .replace(/\d+(\.\d+)?\s*(mg|mcg|g|ml|밀리그램|그램|마이크로그램|%)/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .split(' ')[0] || '';
+    }
+
+    async function buildDrugText(drugs) {
+      if (!Array.isArray(drugs) || !drugs.length) return '';
+      const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
+      const blocks = [];
+      for (let i = 0; i < drugs.length; i++) {
+        const d = drugs[i];
+        setProgress(55 + ((i + 1) / drugs.length) * 40, `식약처 의약품안전나라 대조 중... (${i + 1}/${drugs.length})`);
+        if (d.kind === 'pill') {
+          const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
+          const parts = [`${i + 1}. [낱알] 각인: ${imprint} · ${d.color || ''} · ${d.shape || ''} ${d.form || ''}`.replace(/\s+/g, ' ').trim()];
+          let hits = [];
+          if (hasRelay && d.guess) hits = await lookupNedrug(cleanDrugQuery(d.guess), 'detail');
+          if (!hits.length && hasRelay && d.imprintFront) hits = await lookupNedrug(d.imprintFront, 'grain', d.shape, d.color);
+          if (hits.length) {
+            hits.slice(0, 3).forEach((h, hi) => {
+              parts.push(`   - 식약처 후보 ${hi + 1}: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`);
+              if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
+              parts.push(`     상세: ${h.url}`);
+            });
+          } else if (d.guess) {
+            parts.push(`   - AI 추정: ${d.guess}`);
+          }
+          const sk = d.imprintFront || d.imprintBack || d.guess || '';
+          if (sk) parts.push(`   - 약학정보원 검색: https://www.health.kr/searchIdentify?search_word=${encodeURIComponent(sk)}`);
+          blocks.push(parts.join('\n'));
+        } else {
+          const parts = [`${i + 1}. ${d.name || '약품명 미확인'}${d.dosage ? '  (' + d.dosage + ')' : ''}`];
+          let hits = [];
+          if (hasRelay && d.name) {
+            const q = cleanDrugQuery(d.name);
+            if (q.length >= 2) hits = await lookupNedrug(q, 'detail');
+          }
+          if (hits.length) {
+            const h = hits[0];
+            parts.push(`   - 식약처 확인: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`);
+            if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
+            parts.push(`     상세: ${h.url}`);
+          }
+          blocks.push(parts.join('\n'));
+        }
+      }
+      return blocks.join('\n\n');
     }
 
     // 5. 무료 기기 OCR -> 핵심 항목 추출
@@ -877,11 +955,13 @@
         return;
       }
 
-      const prompt = `당신은 건강검진 결과지 사진에서 텍스트와 수치를 그대로 옮겨 적는 도우미입니다.
-첨부된 사진에 보이는 **모든 검사 항목(정상, 경계, 이상 구분 없이 전부)**과 영상·내시경 소견 문구를 빠짐없이 읽어서 아래 JSON 형식으로만 답하세요.
-분류 제목, 판정 문구, 임상적 해석이나 코멘트(요약)는 절대 추가하지 마세요.
-사진에 적혀 있는 항목명과 결과치(단위 포함)를 보이는 그대로 적고, 참고치는 사진에 직접 적혀 있는 경우에만 적고 안 보이면 빈 문자열("")로 두세요.
-이상/경계 필터링용으로만 flag("bad", "warn", "ok")를 채우고, 나이·성별이 보이면 meta에 적어 주세요.
+      const prompt = `당신은 의료 문서·약품 식별 도우미입니다. 첨부된 사진들이 건강검진 결과지인지, 약봉투/처방전/약통인지, 포장 없는 낱알(알약/캡슐)인지 스스로 판별해서 아래 JSON 형식으로만 답하세요. (둘 다 섞여 있으면 해당 필드를 모두 채우세요.)
+
+1) 건강검진 결과지가 보이면:
+- 분류 제목, 판정 문구, 임상적 해석이나 코멘트(요약)는 절대 추가하지 말고, 보이는 항목명과 결과치(단위 포함), 사진에 적힌 참고치만 그대로 적으세요.
+- 이상/경계 필터링용 flag("bad", "warn", "ok")와 나이·성별(meta)을 채우세요.
+2) 약봉투 · 처방전 · 약통 · 낱알이 보이면:
+- drugs 배열에 약품 정보를 넣으세요. 환자 이름/주민번호 등 개인정보는 절대 포함하지 마세요.
 
 {
   "meta": { "age": 50, "sex": "M" },
@@ -893,11 +973,24 @@
       ]
     }
   ],
-  "findings": ["사진에 적힌 영상 · 내시경 · 기타 소견 원문 한 줄씩 (없으면 빈 배열)"]
+  "findings": ["영상 · 내시경 · 기타 소견 원문 한 줄씩 (없으면 빈 배열)"],
+  "drugs": [
+    {
+      "kind": "label 또는 pill",
+      "name": "약봉투/처방전/약통에 적힌 약품명과 함량 (낱알이면 빈 문자열)",
+      "dosage": "복용법/횟수/일수 (없으면 빈 문자열)",
+      "imprintFront": "낱알 앞면 각인 (약봉투면 빈 문자열)",
+      "imprintBack": "낱알 뒷면 각인",
+      "color": "하양|노랑|분홍|빨강|갈색|연두|초록|청록|파랑|남색|자주|보라|회색|검정|투명",
+      "shape": "원형|타원형|장방형|반원형|삼각형|사각형|마름모형|오각형|육각형|팔각형|기타",
+      "form": "정제|경질캡슐|연질캡슐|기타",
+      "guess": "각인/모양으로 추정되는 한글 약품명 후보"
+    }
+  ]
 }`;
 
       try {
-        setProgress(25, `${provider === 'gemini' ? 'Gemini' : 'OpenAI'}로 의미 있는 항목을 정리하는 중...`);
+        setProgress(25, `${provider === 'gemini' ? 'Gemini' : 'OpenAI'}로 종류 판별 및 내용 읽는 중...`);
         let jsonText = '';
         if (provider === 'gemini') {
           const parts = [{ text: prompt }];
@@ -935,9 +1028,13 @@
         }
 
         structuredData = JSON.parse(jsonText.replace(/```json|```/g, '').trim());
-        addCalculatedMetrics(structuredData);
+        const hasLabItems = (structuredData.categories || []).some(c => (c.items || []).length > 0);
+        if (hasLabItems) addCalculatedMetrics(structuredData);
+        if (Array.isArray(structuredData.drugs) && structuredData.drugs.length) {
+          structuredData.drugText = await buildDrugText(structuredData.drugs);
+        }
         renderStructuredView();
-        setProgress(100, '의미 있는 항목만 표로 정리됐습니다!');
+        setProgress(100, '자동 판별 및 정리가 완료됐습니다!');
         setTimeout(() => setProgress(0, ''), 2000);
       } catch (err) {
         setProgress(0, '오류: ' + err.message);
