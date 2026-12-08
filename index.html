@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v21</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v22</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -956,7 +956,9 @@
         scored.push({ p, score });
       }
       scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, 3).map(x => ({
+      const exactMatches = scored.filter(x => x.score >= 200);
+      const finalPool = exactMatches.length ? exactMatches.slice(0, 3) : scored.slice(0, 3);
+      return finalPool.map(x => ({
         itemSeq: x.p.seq,
         itemName: x.p.name,
         entpName: x.p.entp || '',
