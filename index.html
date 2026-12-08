@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v17</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v18</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -817,30 +817,71 @@
         .split(' ')[0] || '';
     }
 
+    async function searchPillViaGeminiGrounding(d) {
+      const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
+      const apiKey = localStorage.getItem('checkup_ai_key') || '';
+      if (provider !== 'gemini' || !apiKey) return '';
+      const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' ').trim();
+      if (!imprint) return '';
+      const qPrompt = `한국 의약품 낱알식별 정보를 구글 검색해서 정확히 답하세요.
+각인: "${imprint}", 색상: "${d.color || ''}", 모양: "${d.shape || ''}", 제형: "${d.form || ''}"
+위 각인과 일치하는 한국 식약처 등록 의약품의 정확한 품목명(예: 베스자임정, 타이레놀정500밀리그램)만 한 줄로 답하세요. 검색 결과에서 확실히 일치하는 약이 없으면 "미확인"이라고만 답하세요. 절대 추측해서 지어내지 마세요.`;
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+      for (const model of models) {
+        try {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: qPrompt }] }],
+              tools: [{ google_search: {} }]
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok) continue;
+          const ans = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(' ').trim();
+          if (ans && !ans.includes('미확인')) {
+            return ans.split('\n')[0].replace(/[*`"'•-]/g, '').trim();
+          }
+          return '';
+        } catch (_) {}
+      }
+      return '';
+    }
+
     async function buildDrugText(drugs) {
       if (!Array.isArray(drugs) || !drugs.length) return '';
       const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
       const blocks = [];
       for (let i = 0; i < drugs.length; i++) {
         const d = drugs[i];
-        setProgress(55 + ((i + 1) / drugs.length) * 40, `식약처 의약품안전나라 대조 중... (${i + 1}/${drugs.length})`);
+        setProgress(55 + ((i + 1) / drugs.length) * 40, `의약품 DB 대조 중... (${i + 1}/${drugs.length})`);
         if (d.kind === 'pill') {
           const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
           const parts = [`${i + 1}. [낱알] 각인: ${imprint} · ${d.color || ''} · ${d.shape || ''} ${d.form || ''}`.replace(/\s+/g, ' ').trim()];
+
+          // 1) 구글 검색 그라운딩으로 실제 각인 약품명 찾기 (추측 방지)
+          let groundedName = await searchPillViaGeminiGrounding(d);
           let hits = [];
-          if (hasRelay && d.guess) hits = await lookupNedrug(cleanDrugQuery(d.guess), 'detail');
-          if (!hits.length && hasRelay && d.imprintFront) hits = await lookupNedrug(d.imprintFront, 'grain', d.shape, d.color);
+          if (hasRelay && groundedName) {
+            hits = await lookupNedrug(cleanDrugQuery(groundedName), 'detail');
+          }
+          if (!hits.length && hasRelay && d.imprintFront) {
+            hits = await lookupNedrug(d.imprintFront, 'grain', d.shape, d.color);
+          }
+
           if (hits.length) {
             hits.slice(0, 3).forEach((h, hi) => {
-              parts.push(`   - 식약처 후보 ${hi + 1}: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`);
+              parts.push(`   - 식약처 확인 ${hits.length > 1 ? hi + 1 : ''}: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`.replace(/\s+/g, ' '));
               if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
               parts.push(`     상세: ${h.url}`);
             });
-          } else if (d.guess) {
-            parts.push(`   - AI 추정: ${d.guess}`);
+          } else if (groundedName) {
+            parts.push(`   - 검색 확인 품목: ${groundedName}`);
+          } else {
+            parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원 식별검색에서 각인(${imprint})을 입력해 확인해 주세요.`);
           }
-          const sk = d.imprintFront || d.imprintBack || d.guess || '';
-          if (sk) parts.push(`   - 약학정보원 검색: https://www.health.kr/searchIdentify?search_word=${encodeURIComponent(sk)}`);
+          parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
           blocks.push(parts.join('\n'));
         } else {
           const parts = [`${i + 1}. ${d.name || '약품명 미확인'}${d.dosage ? '  (' + d.dosage + ')' : ''}`];
