@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v20</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v21</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -901,7 +901,18 @@
     }
 
     function normImprint(s) {
-      return String(s || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
+      return String(s || '')
+        .replace(/분할선|마크|로고|도안|없음/g, '')
+        .toUpperCase()
+        .replace(/[^A-Z0-9가-힣]/g, '');
+    }
+
+    function tokenizeImprint(s) {
+      return String(s || '')
+        .replace(/분할선|마크|로고|도안|없음/g, ' ')
+        .toUpperCase()
+        .split(/[^A-Z0-9가-힣]+/)
+        .filter(Boolean);
     }
 
     function searchPillDbByImprint(db, d) {
@@ -909,6 +920,7 @@
       const f = normImprint(d.imprintFront);
       const b = normImprint(d.imprintBack);
       const targets = [f, b].filter(Boolean);
+      const targetTokens = [...tokenizeImprint(d.imprintFront), ...tokenizeImprint(d.imprintBack)];
       const variants = new Set(targets);
       targets.forEach(t => generateImprintVariants(t).forEach(v => variants.add(normImprint(v))));
       if (!variants.size) return [];
@@ -917,23 +929,29 @@
       for (const p of db) {
         const pf = normImprint(p.front);
         const pb = normImprint(p.back);
+        const pTokens = [...tokenizeImprint(p.front), ...tokenizeImprint(p.back)];
         let score = 0;
 
         for (const t of targets) {
-          if (pf === t || pb === t) score += 100;
-          else if ((pf && pf.includes(t)) || (pb && pb.includes(t))) score += 45;
-          else if ((pf && t.includes(pf) && pf.length >= 2) || (pb && t.includes(pb) && pb.length >= 2)) score += 30;
+          if (pf === t || pb === t) score += 200;
+          else if ((pf && pf.includes(t)) || (pb && pb.includes(t))) score += 70;
+          else if ((pf && t.includes(pf) && pf.length >= 3) || (pb && t.includes(pb) && pb.length >= 3)) score += 35;
         }
         if (score === 0) {
           for (const v of variants) {
-            if (pf === v || pb === v) { score += 70; break; }
+            if (pf === v || pb === v) { score += 140; break; }
           }
+        }
+        // 토큰 일치 보너스 (예: DW, FX, 40 중 몇 개나 겹치는지)
+        if (targetTokens.length && pTokens.length) {
+          const overlap = pTokens.filter(pt => targetTokens.some(tt => tt === pt || tt.includes(pt) || pt.includes(tt))).length;
+          if (overlap > 0 && (score > 0 || overlap >= 2)) score += overlap * 25;
         }
         if (score === 0) continue;
 
-        if (d.color && p.color && p.color.includes(d.color)) score += 20;
-        if (d.shape && p.shape && p.shape.includes(d.shape)) score += 15;
-        if (f && b && ((pf === f && pb === b) || (pf === b && pb === f))) score += 50;
+        if (d.color && p.color && p.color.includes(d.color)) score += 30;
+        if (d.shape && p.shape && p.shape.includes(d.shape)) score += 20;
+        if (f && b && ((pf === f && pb === b) || (pf === b && pb === f))) score += 60;
 
         scored.push({ p, score });
       }
