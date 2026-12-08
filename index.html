@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v19</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v20</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -885,56 +885,138 @@
       return names;
     }
 
+    let pillDbCache = null;
+    async function loadPillDb() {
+      if (pillDbCache) return pillDbCache;
+      try {
+        setProgress(52, '식약처 낱알식별 DB(25,521건) 불러오는 중...');
+        const resp = await fetch('https://yuangunn.github.io/ward-pillcheck/data/pills.json');
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        pillDbCache = Array.isArray(data) ? data : [];
+        return pillDbCache;
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function normImprint(s) {
+      return String(s || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '');
+    }
+
+    function searchPillDbByImprint(db, d) {
+      if (!db.length) return [];
+      const f = normImprint(d.imprintFront);
+      const b = normImprint(d.imprintBack);
+      const targets = [f, b].filter(Boolean);
+      const variants = new Set(targets);
+      targets.forEach(t => generateImprintVariants(t).forEach(v => variants.add(normImprint(v))));
+      if (!variants.size) return [];
+
+      const scored = [];
+      for (const p of db) {
+        const pf = normImprint(p.front);
+        const pb = normImprint(p.back);
+        let score = 0;
+
+        for (const t of targets) {
+          if (pf === t || pb === t) score += 100;
+          else if ((pf && pf.includes(t)) || (pb && pb.includes(t))) score += 45;
+          else if ((pf && t.includes(pf) && pf.length >= 2) || (pb && t.includes(pb) && pb.length >= 2)) score += 30;
+        }
+        if (score === 0) {
+          for (const v of variants) {
+            if (pf === v || pb === v) { score += 70; break; }
+          }
+        }
+        if (score === 0) continue;
+
+        if (d.color && p.color && p.color.includes(d.color)) score += 20;
+        if (d.shape && p.shape && p.shape.includes(d.shape)) score += 15;
+        if (f && b && ((pf === f && pb === b) || (pf === b && pb === f))) score += 50;
+
+        scored.push({ p, score });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, 3).map(x => ({
+        itemSeq: x.p.seq,
+        itemName: x.p.name,
+        entpName: x.p.entp || '',
+        etcOtc: x.p.otc || '',
+        cls: x.p.cls || '',
+        ingrName: x.p.ingrKo || x.p.ingr || '',
+        chart: x.p.chart || '',
+        url: `https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=${x.p.seq}`
+      }));
+    }
+
+    function searchPillDbByName(db, rawName) {
+      if (!db.length || !rawName) return [];
+      const q = cleanDrugQuery(rawName);
+      if (q.length < 2) return [];
+      const hits = db.filter(p => p.name && p.name.includes(q)).slice(0, 12).map(p => ({
+        itemSeq: p.seq,
+        itemName: p.name,
+        entpName: p.entp || '',
+        etcOtc: p.otc || '',
+        cls: p.cls || '',
+        ingrName: p.ingrKo || p.ingr || '',
+        url: `https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=${p.seq}`
+      }));
+      return rankNedrugHits(hits, rawName);
+    }
+
     async function buildDrugText(drugs) {
       if (!Array.isArray(drugs) || !drugs.length) return '';
       const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
+      const pillDb = await loadPillDb();
       const blocks = [];
       for (let i = 0; i < drugs.length; i++) {
         const d = drugs[i];
-        setProgress(55 + ((i + 1) / drugs.length) * 40, `의약품 DB 정밀 대조 중... (${i + 1}/${drugs.length})`);
+        setProgress(60 + ((i + 1) / drugs.length) * 35, `의약품 DB 대조 중... (${i + 1}/${drugs.length})`);
         if (d.kind === 'pill') {
           const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
           const metaDesc = [imprint, d.color, `${d.shape || ''} ${d.form || ''}`.trim(), d.scoreLine ? `분할선:${d.scoreLine}` : '', d.logo ? `로고:${d.logo}` : ''].filter(Boolean).join(' · ');
           const parts = [`${i + 1}. [낱알] ${metaDesc}`];
 
-          const groundedNames = await searchPillViaGeminiGrounding(d);
-          let hits = [];
-          if (hasRelay && groundedNames.length) {
-            for (const gn of groundedNames) {
-              const found = rankNedrugHits(await lookupNedrug(cleanDrugQuery(gn), 'detail'), gn);
-              found.forEach(f => {
-                if (!hits.some(x => x.itemSeq === f.itemSeq)) hits.push(f);
-              });
-              if (hits.length >= 3) break;
+          // 1순위: 식약처 전체 낱알식별 DB(25,521건) 각인+색상+모양 직접 매칭
+          let hits = searchPillDbByImprint(pillDb, d);
+
+          // 2순위: DB에 없거나 로드 실패 시 구글 검색 그라운딩 + nedrug 폴백
+          if (!hits.length) {
+            const groundedNames = await searchPillViaGeminiGrounding(d);
+            if (hasRelay && groundedNames.length) {
+              for (const gn of groundedNames) {
+                const found = rankNedrugHits(await lookupNedrug(cleanDrugQuery(gn), 'detail'), gn);
+                found.forEach(f => { if (!hits.some(x => x.itemSeq === f.itemSeq)) hits.push(f); });
+                if (hits.length >= 3) break;
+              }
             }
-          }
-          if (!hits.length && hasRelay && d.imprintFront) {
-            hits = await lookupNedrug(d.imprintFront, 'grain', d.shape, d.color);
           }
 
           if (hits.length) {
             hits.slice(0, 3).forEach((h, hi) => {
-              parts.push(`   - 식약처 확인 ${hits.length > 1 ? hi + 1 : ''}: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`.replace(/\s+/g, ' '));
+              const tag = [h.entpName, h.etcOtc, h.cls].filter(Boolean).join(' · ');
+              parts.push(`   - 식약처 확인${hits.length > 1 ? ' ' + (hi + 1) : ''}: ${h.itemName} (${tag})`);
               if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
               parts.push(`     상세: ${h.url}`);
             });
-          } else if (groundedNames.length) {
-            parts.push(`   - 검색 확인 후보: ${groundedNames.join(', ')}`);
           } else {
-            parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 각인/색상/모양을 아래 약학정보원에서 직접 조회해 주세요.`);
+            parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원에서 확인해 주세요.`);
+            parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
           }
-          parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
           blocks.push(parts.join('\n'));
         } else {
           const parts = [`${i + 1}. ${d.name || '약품명 미확인'}${d.dosage ? '  (' + d.dosage + ')' : ''}`];
-          let hits = [];
-          if (hasRelay && d.name) {
+          let hits = searchPillDbByName(pillDb, d.name);
+          if (!hits.length && hasRelay && d.name) {
             const q = cleanDrugQuery(d.name);
             if (q.length >= 2) hits = rankNedrugHits(await lookupNedrug(q, 'detail'), d.name);
           }
           if (hits.length) {
             const h = hits[0];
-            parts.push(`   - 식약처 확인: ${h.itemName} (${h.entpName}${h.etcOtc ? ' · ' + h.etcOtc : ''})`);
+            const tag = [h.entpName, h.etcOtc, h.cls].filter(Boolean).join(' · ');
+            parts.push(`   - 식약처 확인: ${h.itemName} (${tag})`);
             if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
             parts.push(`     상세: ${h.url}`);
           }
