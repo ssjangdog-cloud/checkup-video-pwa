@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v27</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v28</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -1241,6 +1241,7 @@
       if (!Array.isArray(drugs) || !drugs.length) return '';
       const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
       const pillDb = await loadPillDb();
+      const summaryLines = [];
       const blocks = [];
       for (let i = 0; i < drugs.length; i++) {
         const d = drugs[i];
@@ -1286,6 +1287,8 @@
           }
 
           if (hits.length) {
+            const topName = hits[0].itemName || '약품명 확인';
+            summaryLines.push(`${i + 1}. ${topName}${d.dosage ? ` · ${d.dosage}` : ''}${hits.length > 1 ? ` 외 ${hits.length - 1}건` : ''}`);
             hits.slice(0, 3).forEach((h, hi) => {
               const label = `식약처 확인${hits.length > 1 ? ' ' + (hi + 1) : ''}`;
               parts.push(...formatPillDetailLines(h, label));
@@ -1296,6 +1299,7 @@
               parts.push(...cvLines);
             }
           } else {
+            summaryLines.push(`${i + 1}. 미확인 낱알 (${imprint})${d.dosage ? ` · ${d.dosage}` : ''}`);
             parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원에서 확인해 주세요.`);
             parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
           }
@@ -1307,6 +1311,8 @@
             const q = cleanDrugQuery(d.name);
             if (q.length >= 2) hits = rankNedrugHits(await lookupNedrug(q, 'detail'), d.name);
           }
+          const sumName = (hits.length && hits[0].itemName) ? hits[0].itemName : (d.name || '약품명 미확인');
+          summaryLines.push(`${i + 1}. ${sumName}${d.dosage ? ` · ${d.dosage}` : ''}`);
           if (hits.length) {
             parts.push(...formatPillDetailLines(hits[0], '식약처 확인'));
             if (hasRelay) {
@@ -1318,7 +1324,8 @@
           blocks.push(parts.join('\n'));
         }
       }
-      return blocks.join('\n\n');
+      const summaryHeader = summaryLines.length ? `[Summary]\n${summaryLines.join('\n')}\n\n` : '';
+      return summaryHeader + blocks.join('\n\n');
     }
 
     $('manualPillSearchBtn').addEventListener('click', async () => {
@@ -1468,7 +1475,7 @@
     {
       "kind": "label 또는 pill",
       "name": "약봉투/처방전/약통에 적힌 약품명과 함량 (낱알/PTP면 빈 문자열)",
-      "dosage": "복용법/횟수/일수 (없으면 빈 문자열)",
+      "dosage": "1회 투약량·횟수·날수 등 용법/용량/일수 (예: 1정 1일 3회 7일분, 없으면 빈 문자열)",
       "ptpFragments": ["PTP 포장에 적힌 약 이름 조각이나 영문·제조사명 (예: 르믹스, Alfasigma)"],
       "imprintFront": "낱알 앞면 각인 (약봉투면 빈 문자열)",
       "imprintBack": "낱알 뒷면 각인",
