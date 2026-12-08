@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v24</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v25</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -1383,6 +1383,24 @@
         const hasLabItems = (structuredData.categories || []).some(c => (c.items || []).length > 0);
         if (hasLabItems) addCalculatedMetrics(structuredData);
         if (Array.isArray(structuredData.drugs) && structuredData.drugs.length) {
+          const mf = $('manualImprintFront').value.trim();
+          const mb = $('manualImprintBack').value.trim();
+          const mc = $('manualPillColor').value;
+          const ms = $('manualPillShape').value;
+          if (mf || mb || mc || ms) {
+            structuredData.drugs = structuredData.drugs.map((d, idx) => {
+              if (idx === 0 && d.kind === 'pill') {
+                return {
+                  ...d,
+                  imprintFront: mf || d.imprintFront,
+                  imprintBack: mb || d.imprintBack,
+                  color: mc || d.color,
+                  shape: ms || d.shape
+                };
+              }
+              return d;
+            });
+          }
           structuredData.drugText = await buildDrugText(structuredData.drugs);
         }
         renderStructuredView();
