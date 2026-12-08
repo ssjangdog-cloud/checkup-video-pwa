@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v26</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v27</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -1199,6 +1199,44 @@
       return lines;
     }
 
+    async function crossVerifyDrug(itemName, itemSeq) {
+      const ep = localStorage.getItem('checkup_pc_ep') || '';
+      const tk = localStorage.getItem('checkup_pc_tk') || '';
+      if (!ep || !tk || !itemName) return [];
+      const q = cleanDrugQuery(itemName).replace(/(밀리그램|마이크로그램|그램|mg|mcg|g|\d+).*$/i, '').trim() || cleanDrugQuery(itemName);
+      if (q.length < 2) return [];
+      try {
+        const res = await fetch(`${ep}?action=crossverify&tk=${encodeURIComponent(tk)}&q=${encodeURIComponent(q)}`);
+        const j = await res.json();
+        if (!j.ok) return [];
+        const hList = Array.isArray(j.healthKr) ? j.healthKr : [];
+        const dList = Array.isArray(j.druginfo) ? j.druginfo : [];
+        const hMatch = hList.find(x => itemSeq && x.kfda_code === itemSeq) || hList[0] || null;
+        const dMatch = dList.find(x => hMatch && hMatch.boh_code && x.pp_code === hMatch.boh_code) || dList[0] || null;
+        const lines = [];
+        const count = 1 + (hMatch ? 1 : 0) + (dMatch ? 1 : 0);
+        if (count === 3) {
+          lines.push(`   - [교차검증] ✅ 식약처 · 약학정보원 · 드럭인포 3곳 일치`);
+        } else if (count === 2) {
+          lines.push(`   - [교차검증] ✅ 식약처 · ${hMatch ? '약학정보원' : '드럭인포'} 2곳 확인`);
+        }
+        if (hMatch) {
+          const meta = [hMatch.upso_name_kfda, hMatch.boh_code ? `보험코드 ${hMatch.boh_code}` : '', hMatch.list_sunb_name].filter(Boolean).join(' · ');
+          lines.push(`     · 약학정보원: ${hMatch.drug_name}${meta ? ` (${meta})` : ''}`);
+          lines.push(`       ${hMatch.url}`);
+        }
+        if (dMatch) {
+          const price = dMatch.pp_max_price ? `${Number(dMatch.pp_max_price).toLocaleString()}원` : '';
+          const meta = [dMatch.pd_seller_name, dMatch.pp_code ? `보험코드 ${dMatch.pp_code}` : '', price, dMatch.ing_names].filter(Boolean).join(' · ');
+          lines.push(`     · 드럭인포: ${dMatch.pro_kor_name}${meta ? ` (${meta})` : ''}`);
+          lines.push(`       ${dMatch.url}`);
+        }
+        return lines;
+      } catch {
+        return [];
+      }
+    }
+
     async function buildDrugText(drugs) {
       if (!Array.isArray(drugs) || !drugs.length) return '';
       const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
@@ -1252,6 +1290,11 @@
               const label = `식약처 확인${hits.length > 1 ? ' ' + (hi + 1) : ''}`;
               parts.push(...formatPillDetailLines(h, label));
             });
+            if (hasRelay) {
+              setProgress(88, '약학정보원 · 드럭인포 교차검증 중...');
+              const cvLines = await crossVerifyDrug(hits[0].itemName, hits[0].itemSeq);
+              parts.push(...cvLines);
+            }
           } else {
             parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원에서 확인해 주세요.`);
             parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
@@ -1266,6 +1309,11 @@
           }
           if (hits.length) {
             parts.push(...formatPillDetailLines(hits[0], '식약처 확인'));
+            if (hasRelay) {
+              setProgress(88, '약학정보원 · 드럭인포 교차검증 중...');
+              const cvLines = await crossVerifyDrug(hits[0].itemName, hits[0].itemSeq);
+              parts.push(...cvLines);
+            }
           }
           blocks.push(parts.join('\n'));
         }
