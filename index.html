@@ -117,6 +117,11 @@
       background: rgba(17,24,39,0.78); color: #fff; border: none; border-radius: 6px;
       font-size: 10.5px; padding: 3px 6px; cursor: pointer;
     }
+    .frame-crop-btn {
+      position: absolute; bottom: 28px; left: 6px;
+      background: rgba(15,82,186,0.88); color: #fff; border: none; border-radius: 6px;
+      font-size: 10.5px; padding: 3px 6px; cursor: pointer;
+    }
 
     .progress-bar {
       width: 100%; height: 8px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 10px 0 6px;
@@ -186,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v25</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v26</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -389,6 +394,22 @@
     <div class="btn-row">
       <button class="btn btn-outline" id="closeSettingsBtn">닫기</button>
       <button class="btn btn-primary" id="saveSettingsBtn">저장</button>
+    </div>
+  </dialog>
+
+  <!-- 알약 확대 자르기 모달 -->
+  <dialog id="cropDialog">
+    <h3 style="margin:0 0 6px;">🔍 알약 확대 (각인 잘 보이게)</h3>
+    <p class="hint" style="margin-bottom:8px;">사진에서 <b>알약 위치</b>를 손가락으로 톡 누르시면 그 주변을 크게 확대·선명 보정합니다.</p>
+    <div style="display:flex; gap:6px; margin-bottom:8px;">
+      <button class="btn btn-outline btn-sm crop-zoom-btn" data-zoom="2.5">2.5배</button>
+      <button class="btn btn-primary btn-sm crop-zoom-btn" data-zoom="4">4배 (추천)</button>
+      <button class="btn btn-outline btn-sm crop-zoom-btn" data-zoom="6">6배</button>
+    </div>
+    <canvas id="cropCanvas" style="width:100%; border:1px solid var(--border); border-radius:10px; max-height:55vh; object-fit:contain; touch-action:manipulation; cursor:crosshair;"></canvas>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-outline" id="resetCropBtn">원본 복원</button>
+      <button class="btn btn-teal" id="applyCropBtn">확대 적용</button>
     </div>
   </dialog>
 
@@ -632,10 +653,16 @@
         div.innerHTML = `
           <img src="${f.dataUrl}" alt="frame" />
           <div class="frame-check">${f.selected ? '✓' : ''}</div>
+          <button class="frame-crop-btn" data-idx="${idx}">확대</button>
           <button class="frame-mask-btn" data-idx="${idx}">가림</button>
           <div class="frame-meta"><span>${f.label || '사진'}</span><span>${f.sharpness ? '선명 ' + Math.round(f.sharpness) : '이미지'}</span></div>
         `;
         div.addEventListener('click', e => {
+          if (e.target.classList.contains('frame-crop-btn')) {
+            e.stopPropagation();
+            openCropModal(idx);
+            return;
+          }
           if (e.target.classList.contains('frame-mask-btn')) {
             e.stopPropagation();
             openMaskModal(idx);
@@ -650,6 +677,72 @@
       $('runLocalOcrBtn').disabled = !hasSel;
       $('runAiVisionBtn').disabled = !hasSel;
     }
+
+    // 3-A. 알약 확대 · 선명 보정 모달
+    let currentCropIdx = -1, cropZoom = 4, cropOrigImg = null, cropPreviewUrl = '';
+    function openCropModal(idx) {
+      currentCropIdx = idx;
+      cropPreviewUrl = '';
+      const canvas = $('cropCanvas');
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        cropOrigImg = img;
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+        $('cropDialog').showModal();
+      };
+      img.src = frames[idx].origUrl || frames[idx].dataUrl;
+    }
+
+    document.querySelectorAll('.crop-zoom-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cropZoom = Number(btn.dataset.zoom) || 4;
+        document.querySelectorAll('.crop-zoom-btn').forEach(b => {
+          b.className = b === btn ? 'btn btn-primary btn-sm crop-zoom-btn' : 'btn btn-outline btn-sm crop-zoom-btn';
+        });
+      });
+    });
+
+    $('cropCanvas').addEventListener('click', e => {
+      if (!cropOrigImg) return;
+      const canvas = $('cropCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * (cropOrigImg.width / rect.width);
+      const cy = (e.clientY - rect.top) * (cropOrigImg.height / rect.height);
+      const cropW = Math.max(180, cropOrigImg.width / cropZoom);
+      const cropH = Math.max(180, cropOrigImg.height / cropZoom);
+      const sx = Math.max(0, Math.min(cropOrigImg.width - cropW, cx - cropW / 2));
+      const sy = Math.max(0, Math.min(cropOrigImg.height - cropH, cy - cropH / 2));
+
+      const outSize = 1000;
+      const outH = Math.round(outSize * (cropH / cropW));
+      canvas.width = outSize;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      ctx.filter = 'contrast(1.22) saturate(1.1)';
+      ctx.drawImage(cropOrigImg, sx, sy, cropW, cropH, 0, 0, outSize, outH);
+      ctx.filter = 'none';
+      cropPreviewUrl = canvas.toDataURL('image/jpeg', 0.94);
+    });
+
+    $('resetCropBtn').addEventListener('click', () => {
+      if (!cropOrigImg || currentCropIdx < 0) return;
+      const canvas = $('cropCanvas');
+      canvas.width = cropOrigImg.width;
+      canvas.height = cropOrigImg.height;
+      canvas.getContext('2d').drawImage(cropOrigImg, 0, 0);
+      cropPreviewUrl = frames[currentCropIdx].origUrl || '';
+    });
+
+    $('applyCropBtn').addEventListener('click', () => {
+      if (currentCropIdx >= 0 && cropPreviewUrl) {
+        frames[currentCropIdx].dataUrl = cropPreviewUrl;
+        renderFrames();
+      }
+      $('cropDialog').close();
+    });
 
     // 3. 개인정보 마스킹
     function openMaskModal(idx) {
@@ -1349,7 +1442,7 @@
           sel.forEach(f => {
             parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.dataUrl.split(',')[1] } });
           });
-          const geminiModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
+          const geminiModels = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
           let lastErr = '';
           for (const model of geminiModels) {
             const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
