@@ -1,0 +1,18 @@
+{
+  "name": "약품 식별 동영상 스캐너",
+  "short_name": "약품스캐너",
+  "description": "약봉투·처방전·낱알을 동영상이나 사진으로 찍으면 식약처 의약품안전나라 DB로 약 이름과 성분을 정리하는 PWA",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f52ba",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
