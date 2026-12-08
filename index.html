@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v22</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v23</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -283,6 +283,49 @@
         <button class="btn btn-outline" id="runLocalOcrBtn" disabled>🔍 무료 기기 OCR</button>
         <button class="btn btn-primary" id="runAiVisionBtn" disabled>🤖 AI 자동 판별 · 정리</button>
       </div>
+
+      <details style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
+        <summary style="font-size:13px; font-weight:700; color:var(--primary); cursor:pointer;">💊 각인 · 모양 직접 입력해서 약 찾기</summary>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
+          <input type="text" id="manualImprintFront" placeholder="앞면 각인 (예: DW FX40)" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+          <input type="text" id="manualImprintBack" placeholder="뒷면 각인 (선택)" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;">
+          <select id="manualPillColor" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
+            <option value="">색상 (전체)</option>
+            <option value="하양">하양</option>
+            <option value="노랑">노랑</option>
+            <option value="주황">주황</option>
+            <option value="분홍">분홍</option>
+            <option value="빨강">빨강</option>
+            <option value="갈색">갈색</option>
+            <option value="연두">연두</option>
+            <option value="초록">초록</option>
+            <option value="청록">청록</option>
+            <option value="파랑">파랑</option>
+            <option value="남색">남색</option>
+            <option value="자주">자주</option>
+            <option value="보라">보라</option>
+            <option value="회색">회색</option>
+            <option value="검정">검정</option>
+            <option value="투명">투명</option>
+          </select>
+          <select id="manualPillShape" style="padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff;">
+            <option value="">모양 (전체)</option>
+            <option value="원형">원형</option>
+            <option value="타원형">타원형</option>
+            <option value="장방형">장방형</option>
+            <option value="반원형">반원형</option>
+            <option value="삼각형">삼각형</option>
+            <option value="사각형">사각형</option>
+            <option value="마름모형">마름모형</option>
+            <option value="오각형">오각형</option>
+            <option value="육각형">육각형</option>
+            <option value="팔각형">팔각형</option>
+          </select>
+        </div>
+        <button class="btn btn-teal full btn-sm" id="manualPillSearchBtn" style="margin-top:8px;">🔍 입력한 각인으로 바로 찾기</button>
+      </details>
     </section>
 
     <!-- STEP 3: 텍스트 나열 결과 & 내보내기 -->
@@ -965,6 +1008,13 @@
         etcOtc: x.p.otc || '',
         cls: x.p.cls || '',
         ingrName: x.p.ingrKo || x.p.ingr || '',
+        shape: x.p.shape || '',
+        form: x.p.form || '',
+        color: x.p.color || '',
+        front: x.p.front || '',
+        back: x.p.back || '',
+        lineF: x.p.lineF || '',
+        lineB: x.p.lineB || '',
         chart: x.p.chart || '',
         url: `https://nedrug.mfds.go.kr/pbp/CCBBB01/getItemDetail?itemSeq=${x.p.seq}`
       }));
@@ -986,6 +1036,22 @@
       return rankNedrugHits(hits, rawName);
     }
 
+    function formatPillDetailLines(h, prefixLabel) {
+      const lines = [];
+      const tag = [h.entpName, h.etcOtc, h.cls].filter(Boolean).join(' · ');
+      lines.push(`   - ${prefixLabel}: ${h.itemName} (${tag})`);
+      if (h.ingrName) lines.push(`     주성분: ${h.ingrName}`);
+      const specs = [];
+      if (h.shape || h.form) specs.push(`${h.shape || ''} ${h.form || ''}`.trim());
+      if (h.color) specs.push(`색상: ${h.color}`);
+      if (h.front || h.back) specs.push(`각인: 앞(${h.front || '없음'}) / 뒤(${h.back || '없음'})`);
+      if (h.lineF || h.lineB) specs.push(`분할선: 앞(${h.lineF || '없음'}) / 뒤(${h.lineB || '없음'})`);
+      if (specs.length) lines.push(`     식별기준: ${specs.join(' · ')}`);
+      if (h.chart) lines.push(`     성상: ${h.chart}`);
+      lines.push(`     상세: ${h.url}`);
+      return lines;
+    }
+
     async function buildDrugText(drugs) {
       if (!Array.isArray(drugs) || !drugs.length) return '';
       const hasRelay = Boolean(localStorage.getItem('checkup_pc_ep') && localStorage.getItem('checkup_pc_tk'));
@@ -996,8 +1062,14 @@
         setProgress(60 + ((i + 1) / drugs.length) * 35, `의약품 DB 대조 중... (${i + 1}/${drugs.length})`);
         if (d.kind === 'pill') {
           const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
-          const metaDesc = [imprint, d.color, `${d.shape || ''} ${d.form || ''}`.trim(), d.scoreLine ? `분할선:${d.scoreLine}` : '', d.logo ? `로고:${d.logo}` : ''].filter(Boolean).join(' · ');
-          const parts = [`${i + 1}. [낱알] ${metaDesc}`];
+          const queryCond = [
+            `각인:${imprint}`,
+            d.color ? `색상:${d.color}` : '',
+            (d.shape || d.form) ? `형태:${`${d.shape || ''} ${d.form || ''}`.trim()}` : '',
+            d.scoreLine ? `분할선:${d.scoreLine}` : '',
+            d.logo ? `로고:${d.logo}` : ''
+          ].filter(Boolean).join(' · ');
+          const parts = [`${i + 1}. [낱알 검색조건] ${queryCond}`];
 
           // 1순위: 식약처 전체 낱알식별 DB(25,521건) 각인+색상+모양 직접 매칭
           let hits = searchPillDbByImprint(pillDb, d);
@@ -1016,10 +1088,8 @@
 
           if (hits.length) {
             hits.slice(0, 3).forEach((h, hi) => {
-              const tag = [h.entpName, h.etcOtc, h.cls].filter(Boolean).join(' · ');
-              parts.push(`   - 식약처 확인${hits.length > 1 ? ' ' + (hi + 1) : ''}: ${h.itemName} (${tag})`);
-              if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
-              parts.push(`     상세: ${h.url}`);
+              const label = `식약처 확인${hits.length > 1 ? ' ' + (hi + 1) : ''}`;
+              parts.push(...formatPillDetailLines(h, label));
             });
           } else {
             parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원에서 확인해 주세요.`);
@@ -1034,17 +1104,40 @@
             if (q.length >= 2) hits = rankNedrugHits(await lookupNedrug(q, 'detail'), d.name);
           }
           if (hits.length) {
-            const h = hits[0];
-            const tag = [h.entpName, h.etcOtc, h.cls].filter(Boolean).join(' · ');
-            parts.push(`   - 식약처 확인: ${h.itemName} (${tag})`);
-            if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
-            parts.push(`     상세: ${h.url}`);
+            parts.push(...formatPillDetailLines(hits[0], '식약처 확인'));
           }
           blocks.push(parts.join('\n'));
         }
       }
       return blocks.join('\n\n');
     }
+
+    $('manualPillSearchBtn').addEventListener('click', async () => {
+      const f = $('manualImprintFront').value.trim();
+      const b = $('manualImprintBack').value.trim();
+      const c = $('manualPillColor').value;
+      const s = $('manualPillShape').value;
+      if (!f && !b) {
+        alert('앞면 또는 뒷면 각인을 입력해 주세요.');
+        return;
+      }
+      try {
+        const text = await buildDrugText([{
+          kind: 'pill',
+          imprintFront: f,
+          imprintBack: b,
+          color: c,
+          shape: s,
+          form: ''
+        }]);
+        const prev = $('resultText').value.trim();
+        $('resultText').value = prev ? prev + '\n\n' + text : text;
+        setProgress(100, '직접 입력 검색이 완료되었습니다!');
+        setTimeout(() => setProgress(0, ''), 1800);
+      } catch (err) {
+        setProgress(0, '검색 오류: ' + err.message);
+      }
+    });
 
     // 5. 무료 기기 OCR -> 핵심 항목 추출
     $('runLocalOcrBtn').addEventListener('click', async () => {
