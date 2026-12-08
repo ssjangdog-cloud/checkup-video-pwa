@@ -186,7 +186,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v18</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v19</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -817,15 +817,28 @@
         .split(' ')[0] || '';
     }
 
-    async function searchPillViaGeminiGrounding(d) {
-      const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
-      const apiKey = localStorage.getItem('checkup_ai_key') || '';
-      if (provider !== 'gemini' || !apiKey) return '';
-      const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' ').trim();
-      if (!imprint) return '';
-      const qPrompt = `한국 의약품 낱알식별 정보를 구글 검색해서 정확히 답하세요.
-각인: "${imprint}", 색상: "${d.color || ''}", 모양: "${d.shape || ''}", 제형: "${d.form || ''}"
-위 각인과 일치하는 한국 식약처 등록 의약품의 정확한 품목명(예: 베스자임정, 타이레놀정500밀리그램)만 한 줄로 답하세요. 검색 결과에서 확실히 일치하는 약이 없으면 "미확인"이라고만 답하세요. 절대 추측해서 지어내지 마세요.`;
+    function rankNedrugHits(hits, rawText) {
+      if (!Array.isArray(hits) || hits.length <= 1) return hits || [];
+      const nums = (String(rawText || '').match(/\d+(?:\.\d+)?/g) || []).filter(n => n.length >= 1);
+      if (!nums.length) return hits;
+      return [...hits].sort((a, b) => {
+        const score = h => nums.reduce((acc, n) => acc + (h.itemName.includes(n) ? 1 : 0), 0);
+        return score(b) - score(a);
+      });
+    }
+
+    function generateImprintVariants(imp) {
+      const s = String(imp || '').trim();
+      if (!s || s.length > 14) return [];
+      const swaps = [['0', 'O'], ['O', '0'], ['1', 'I'], ['I', '1'], ['5', 'S'], ['S', '5'], ['2', 'Z'], ['Z', '2'], ['8', 'B'], ['B', '8']];
+      const out = new Set();
+      for (const [a, b] of swaps) {
+        if (s.includes(a)) out.add(s.replaceAll(a, b));
+      }
+      return Array.from(out).slice(0, 3);
+    }
+
+    async function queryGeminiSearch(qPrompt, apiKey) {
       const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite'];
       for (const model of models) {
         try {
@@ -841,12 +854,35 @@
           if (!resp.ok) continue;
           const ans = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(' ').trim();
           if (ans && !ans.includes('미확인')) {
-            return ans.split('\n')[0].replace(/[*`"'•-]/g, '').trim();
+            return ans.split(/\r?\n/).map(l => l.replace(/[*`"'•\-\d.]+/g, '').trim()).filter(l => l.length >= 2 && !l.includes('미확인')).slice(0, 3);
           }
-          return '';
+          return [];
         } catch (_) {}
       }
-      return '';
+      return [];
+    }
+
+    async function searchPillViaGeminiGrounding(d) {
+      const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
+      const apiKey = localStorage.getItem('checkup_ai_key') || '';
+      if (provider !== 'gemini' || !apiKey) return [];
+      const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' ').trim();
+      const extra = [d.logo ? `제조사마크/로고: ${d.logo}` : '', d.scoreLine ? `분할선: ${d.scoreLine}` : ''].filter(Boolean).join(', ');
+      if (!imprint && !extra) return [];
+
+      const buildPrompt = (imp) => `약학정보원(health.kr), 식약처 의약품안전나라(nedrug.mfds.go.kr), 낱알식별 정보를 구글 검색해서 아래 조건과 일치하는 한국 의약품 품목명을 최대 3개까지 한 줄에 하나씩만 답하세요.
+각인: "${imp}", 색상: "${d.color || ''}", 모양: "${d.shape || ''}", 제형: "${d.form || ''}"${extra ? ', ' + extra : ''}
+규칙: 반드시 실제 검색 결과에서 확인된 정확한 한글 품목명(예: 베스자임정)만 적고, 확실히 일치하는 약이 없으면 "미확인"이라고만 답하세요. 절대 추측해서 지어내지 마세요.`;
+
+      let names = await queryGeminiSearch(buildPrompt(imprint), apiKey);
+      if (!names.length && imprint) {
+        const variants = generateImprintVariants(imprint);
+        for (const v of variants) {
+          names = await queryGeminiSearch(buildPrompt(v), apiKey);
+          if (names.length) break;
+        }
+      }
+      return names;
     }
 
     async function buildDrugText(drugs) {
@@ -855,16 +891,22 @@
       const blocks = [];
       for (let i = 0; i < drugs.length; i++) {
         const d = drugs[i];
-        setProgress(55 + ((i + 1) / drugs.length) * 40, `의약품 DB 대조 중... (${i + 1}/${drugs.length})`);
+        setProgress(55 + ((i + 1) / drugs.length) * 40, `의약품 DB 정밀 대조 중... (${i + 1}/${drugs.length})`);
         if (d.kind === 'pill') {
           const imprint = [d.imprintFront, d.imprintBack].filter(Boolean).join(' / ') || '각인 미확인';
-          const parts = [`${i + 1}. [낱알] 각인: ${imprint} · ${d.color || ''} · ${d.shape || ''} ${d.form || ''}`.replace(/\s+/g, ' ').trim()];
+          const metaDesc = [imprint, d.color, `${d.shape || ''} ${d.form || ''}`.trim(), d.scoreLine ? `분할선:${d.scoreLine}` : '', d.logo ? `로고:${d.logo}` : ''].filter(Boolean).join(' · ');
+          const parts = [`${i + 1}. [낱알] ${metaDesc}`];
 
-          // 1) 구글 검색 그라운딩으로 실제 각인 약품명 찾기 (추측 방지)
-          let groundedName = await searchPillViaGeminiGrounding(d);
+          const groundedNames = await searchPillViaGeminiGrounding(d);
           let hits = [];
-          if (hasRelay && groundedName) {
-            hits = await lookupNedrug(cleanDrugQuery(groundedName), 'detail');
+          if (hasRelay && groundedNames.length) {
+            for (const gn of groundedNames) {
+              const found = rankNedrugHits(await lookupNedrug(cleanDrugQuery(gn), 'detail'), gn);
+              found.forEach(f => {
+                if (!hits.some(x => x.itemSeq === f.itemSeq)) hits.push(f);
+              });
+              if (hits.length >= 3) break;
+            }
           }
           if (!hits.length && hasRelay && d.imprintFront) {
             hits = await lookupNedrug(d.imprintFront, 'grain', d.shape, d.color);
@@ -876,10 +918,10 @@
               if (h.ingrName) parts.push(`     주성분: ${h.ingrName}`);
               parts.push(`     상세: ${h.url}`);
             });
-          } else if (groundedName) {
-            parts.push(`   - 검색 확인 품목: ${groundedName}`);
+          } else if (groundedNames.length) {
+            parts.push(`   - 검색 확인 후보: ${groundedNames.join(', ')}`);
           } else {
-            parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 아래 약학정보원 식별검색에서 각인(${imprint})을 입력해 확인해 주세요.`);
+            parts.push(`   - 안내: 각인으로 일치하는 약품을 바로 찾지 못했습니다. 각인/색상/모양을 아래 약학정보원에서 직접 조회해 주세요.`);
           }
           parts.push(`   - 약학정보원 식별검색: https://www.health.kr/searchIdentify`);
           blocks.push(parts.join('\n'));
@@ -888,7 +930,7 @@
           let hits = [];
           if (hasRelay && d.name) {
             const q = cleanDrugQuery(d.name);
-            if (q.length >= 2) hits = await lookupNedrug(q, 'detail');
+            if (q.length >= 2) hits = rankNedrugHits(await lookupNedrug(q, 'detail'), d.name);
           }
           if (hits.length) {
             const h = hits[0];
@@ -1002,7 +1044,9 @@
 - 분류 제목, 판정 문구, 임상적 해석이나 코멘트(요약)는 절대 추가하지 말고, 보이는 항목명과 결과치(단위 포함), 사진에 적힌 참고치만 그대로 적으세요.
 - 이상/경계 필터링용 flag("bad", "warn", "ok")와 나이·성별(meta)을 채우세요.
 2) 약봉투 · 처방전 · 약통 · 낱알이 보이면:
-- drugs 배열에 약품 정보를 넣으세요. 환자 이름/주민번호 등 개인정보는 절대 포함하지 마세요.
+- drugs 배열에 약품 정보를 넣으세요. 한 사진에 알약이 여러 개면 각각 따로 항목을 만들고, 여러 장이 같은 알약 1개의 앞뒤면이면 하나로 합치세요.
+- 낱알의 각인은 0/O, 1/I, 5/S, 2/Z, 8/B를 헷갈리지 않게 아주 주의 깊게 읽고, 분할선(-/+)이나 제약사 마크·로고가 보이면 함께 적으세요.
+- 환자 이름/주민번호 등 개인정보는 절대 포함하지 마세요.
 
 {
   "meta": { "age": 50, "sex": "M" },
@@ -1025,7 +1069,9 @@
       "color": "하양|노랑|분홍|빨강|갈색|연두|초록|청록|파랑|남색|자주|보라|회색|검정|투명",
       "shape": "원형|타원형|장방형|반원형|삼각형|사각형|마름모형|오각형|육각형|팔각형|기타",
       "form": "정제|경질캡슐|연질캡슐|기타",
-      "guess": "각인/모양으로 추정되는 한글 약품명 후보"
+      "scoreLine": "없음 또는 - 또는 +",
+      "logo": "제조사 마크나 로고 특징 (없으면 빈 문자열)",
+      "guess": ""
     }
   ]
 }`;
