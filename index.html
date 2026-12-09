@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v28</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v29</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -227,24 +227,25 @@
         검진결과지, 약봉투, 처방전, 낱알을 동영상이나 사진으로 찍어 올리세요. AI가 종류를 자동 구별해 각각에 맞게 정리합니다.
       </p>
       <div class="btn-row">
-        <button class="btn btn-primary" id="startLiveCamBtn">🎥 동영상 녹화</button>
-        <label class="btn btn-teal" style="margin:0;">
-          🎬 동영상 촬영/선택
+        <button class="btn btn-primary" id="startPhotoCamBtn">📸 사진 연속 촬영</button>
+        <button class="btn btn-teal" id="startLiveCamBtn">🎥 동영상 녹화</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <label class="btn btn-outline btn-sm" style="margin:0;">
+          🎬 기본 카메라 동영상
           <input type="file" id="videoInput" accept="video/*" capture="environment" hidden />
+        </label>
+        <label class="btn btn-outline btn-sm" style="margin:0;">
+          📷 기본 카메라 1장
+          <input type="file" id="photoCamInput" accept="image/*" capture="environment" hidden />
         </label>
       </div>
       <div class="btn-row" style="margin-top:8px;">
         <label class="btn btn-outline btn-sm" style="margin:0;">
-          📷 사진 바로 찍기
-          <input type="file" id="photoCamInput" accept="image/*" capture="environment" hidden />
-        </label>
-        <label class="btn btn-outline btn-sm" style="margin:0;">
           🖼️ 사진 여러 장 고르기
           <input type="file" id="photoGalleryInput" accept="image/*" multiple hidden />
         </label>
-      </div>
-      <div style="margin-top:8px;">
-        <label class="btn btn-outline full btn-sm" style="margin:0;">
+        <label class="btn btn-outline btn-sm" style="margin:0;">
           📁 갤러리에서 동영상 고르기
           <input type="file" id="galleryVideoInput" accept="video/*" hidden />
         </label>
@@ -252,10 +253,13 @@
 
       <div class="camera-box" id="cameraBox">
         <video id="liveVideo" autoplay playsinline muted></video>
+        <div id="camFlash" style="position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; transition:opacity 0.16s ease;"></div>
         <div class="rec-badge" id="recBadge"><span class="rec-dot"></span><span id="recTimer">00:00</span></div>
-        <div class="cam-controls">
+        <div id="camShotCount" style="position:absolute; top:10px; right:10px; background:rgba(15,23,42,0.75); color:#fff; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; display:none;">📸 0장</div>
+        <div class="cam-controls" style="flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="snapPhotoBtn">📸 사진 찍기</button>
           <button class="btn btn-danger btn-sm" id="toggleRecBtn">● 녹화 시작</button>
-          <button class="btn btn-outline btn-sm" id="closeCamBtn">닫기</button>
+          <button class="btn btn-outline btn-sm" id="closeCamBtn" style="background:rgba(255,255,255,0.92);">완료 · 닫기</button>
         </div>
       </div>
 
@@ -437,17 +441,51 @@
     const $ = id => document.getElementById(id);
 
     // 1. 카메라 · 동영상 · 사진 입력
-    $('startLiveCamBtn').addEventListener('click', async () => {
+    let camShotSessionCount = 0;
+
+    async function openLiveCamera() {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false
-        });
-        $('liveVideo').srcObject = stream;
+        if (!stream) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false
+          });
+          $('liveVideo').srcObject = stream;
+        }
+        camShotSessionCount = 0;
+        $('camShotCount').style.display = 'none';
         $('cameraBox').classList.add('active');
       } catch (err) {
         alert('카메라를 열 수 없습니다. HTTPS 환경인지와 카메라 권한을 확인해 주세요.\n(' + err.message + ')');
       }
+    }
+
+    $('startPhotoCamBtn').addEventListener('click', openLiveCamera);
+    $('startLiveCamBtn').addEventListener('click', openLiveCamera);
+
+    $('snapPhotoBtn').addEventListener('click', () => {
+      const video = $('liveVideo');
+      if (!stream || !video.videoWidth || !video.videoHeight) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL('image/jpeg', 0.94);
+      frames.push({
+        id: Date.now() + Math.random(),
+        label: `사진 ${frames.length + 1}`,
+        dataUrl: url,
+        origUrl: url,
+        selected: true
+      });
+      renderFrames();
+      camShotSessionCount++;
+      const badge = $('camShotCount');
+      badge.textContent = `📸 ${camShotSessionCount}장 촬영됨`;
+      badge.style.display = 'block';
+      const flash = $('camFlash');
+      flash.style.opacity = '0.75';
+      setTimeout(() => { flash.style.opacity = '0'; }, 120);
     });
 
     $('closeCamBtn').addEventListener('click', stopCamera);
@@ -459,6 +497,7 @@
       }
       clearInterval(recInterval);
       $('recBadge').classList.remove('on');
+      $('camShotCount').style.display = 'none';
       $('cameraBox').classList.remove('active');
     }
 
