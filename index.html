@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v35</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v36</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -1329,7 +1329,7 @@
 - drugs 배열에 약품 정보를 넣으세요. 한 사진에 알약이 여러 개면 각각 따로 항목을 만들고, 여러 장이 같은 약 1개의 앞뒤면(예: 앞면 알약 + 뒷면 PTP 은박지)이면 반드시 하나로 합치세요.
 - PTP 은박지 뒷면에 약 이름이 일부 잘려서 보이더라도(예: "르믹스", "타이레", "Alfasigma S.p.A.") 보이는 글자 조각들을 ptpFragments 배열에 빠짐없이 적으세요.
 - 낱알의 각인은 0/O, 1/I, 5/S, 2/Z, 8/B를 헷갈리지 않게 주의 깊게 읽고, 분할선(-/+)이나 제약사 마크·로고가 보이면 함께 적으세요.
-- 본문 결과 텍스트에는 개인정보를 출력하지 않지만, 사진 파일 보관용 폴더명을 위해 문서에 환자 성명·차트(등록)번호·문서 날짜가 보이면 meta에 각각 patientName, chartNo, docDate로 적으세요(안 보이면 빈 문자열).
+- 본문 결과 텍스트에는 개인정보를 출력하지 않지만, 사진 파일 보관용 폴더명을 위해 문서나 첫 번째 사진(차트 화면·접수표·환자명표 등)에 환자 성명·차트(등록)번호·문서 날짜가 보이면 meta에 각각 patientName, chartNo, docDate로 정확히 적으세요(안 보이면 빈 문자열). 첫 번째 사진이 환자 이름·차트번호만 있는 신원 확인용 사진이라면 그 정보만 meta에 담고 나머지 사진들의 검진·약 내용만 정리하세요.
 
 {
   "meta": { "age": 50, "sex": "M", "patientName": "", "chartNo": "", "docDate": "" },
