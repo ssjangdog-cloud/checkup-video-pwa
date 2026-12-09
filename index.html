@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v32</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v33</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -256,6 +256,11 @@
       </p>
       <div id="framesGrid" class="frames-grid">
         <div class="hint" style="grid-column:1/-1; margin:0;">사진을 찍거나 올리면 여기에 표시됩니다.</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px;">
+        <input type="text" id="patientNameInput" placeholder="환자명 (비우면 자동 인식)" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
+        <input type="text" id="chartNoInput" placeholder="차트번호 (선택)" style="width:100%; min-width:0; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px;" />
       </div>
 
       <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
@@ -330,8 +335,9 @@
         <button class="btn btn-outline full btn-sm" id="shareAllBtn">📤 다른 앱·카톡으로 전체 글 한 번에 공유</button>
       </div>
       <p class="hint" style="margin:8px 0 0; font-size:11.5px;">
-        · 결과가 나오면 연결된 PC 화면으로 자동 전송됩니다.
+        · 결과가 나오면 연결된 PC 화면으로 자동 전송되고, 사용된 사진은 구글 드라이브(`메디스캐너_사진보관`)에 자동 저장됩니다.
       </p>
+      <div id="driveSavedLinkWrap" style="margin-top:6px; font-size:12px; display:none;"></div>
     </section>
   </main>
 
@@ -1327,10 +1333,10 @@
 - drugs 배열에 약품 정보를 넣으세요. 한 사진에 알약이 여러 개면 각각 따로 항목을 만들고, 여러 장이 같은 약 1개의 앞뒤면(예: 앞면 알약 + 뒷면 PTP 은박지)이면 반드시 하나로 합치세요.
 - PTP 은박지 뒷면에 약 이름이 일부 잘려서 보이더라도(예: "르믹스", "타이레", "Alfasigma S.p.A.") 보이는 글자 조각들을 ptpFragments 배열에 빠짐없이 적으세요.
 - 낱알의 각인은 0/O, 1/I, 5/S, 2/Z, 8/B를 헷갈리지 않게 주의 깊게 읽고, 분할선(-/+)이나 제약사 마크·로고가 보이면 함께 적으세요.
-- 환자 이름/주민번호 등 개인정보는 절대 포함하지 마세요.
+- 본문 결과 텍스트에는 개인정보를 출력하지 않지만, 사진 파일 보관용 폴더명을 위해 문서에 환자 성명·차트(등록)번호·문서 날짜가 보이면 `meta`에 각각 `patientName`, `chartNo`, `docDate`로 적으세요(안 보이면 빈 문자열).
 
 {
-  "meta": { "age": 50, "sex": "M" },
+  "meta": { "age": 50, "sex": "M", "patientName": "", "chartNo": "", "docDate": "" },
   "categories": [
     {
       "name": "항목",
@@ -1421,9 +1427,13 @@
           structuredData.drugText = await buildDrugText(structuredData.drugs);
         }
         renderStructuredView();
-        setProgress(100, '자동 판별 및 정리 완료 · PC로 자동 전송 중...');
-        await sendToPc(getExportText(), { auto: true });
-        setTimeout(() => setProgress(0, ''), 2000);
+        setProgress(100, '자동 판별 및 정리 완료 · PC 전송 및 드라이브 저장 중...');
+        const folderName = buildDriveFolderName(structuredData?.meta);
+        await Promise.all([
+          sendToPc(getExportText(), { auto: true }),
+          savePhotosToDrive(sel, folderName, getExportText())
+        ]);
+        setTimeout(() => setProgress(0, ''), 2500);
       } catch (err) {
         setProgress(0, '오류: ' + err.message);
       }
@@ -1758,6 +1768,62 @@
         btn.disabled = false;
         if (!auto) alert('PC 전송 중 오류가 발생했습니다: ' + err.message);
         else setProgress(0, 'PC 자동 전송 실패: ' + err.message);
+        return false;
+      }
+    }
+
+    function buildDriveFolderName(meta) {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const pName = ($('patientNameInput')?.value || meta?.patientName || '').trim().replace(/[\\/:*?"<>|]/g, '');
+      const cNo = ($('chartNoInput')?.value || meta?.chartNo || '').trim().replace(/[\\/:*?"<>|]/g, '');
+      const parts = [today];
+      if (pName) parts.push(pName);
+      if (cNo) parts.push(cNo);
+      if (!pName && !cNo) parts.push(timeStr, '스캔');
+      return parts.join('_');
+    }
+
+    async function savePhotosToDrive(photoFrames, folderName, resultText) {
+      const ep = localStorage.getItem('checkup_pc_ep') || '';
+      const tk = localStorage.getItem('checkup_pc_tk') || '';
+      if (!ep || !tk || !photoFrames || !photoFrames.length) return false;
+      const wrap = $('driveSavedLinkWrap');
+      try {
+        if (wrap) {
+          wrap.style.display = 'block';
+          wrap.innerHTML = `<span style="color:var(--muted);">☁️ 구글 드라이브(${escapeHtml(folderName)})에 사진 ${photoFrames.length}장 저장 중...</span>`;
+        }
+        const photos = photoFrames.map((f, idx) => ({
+          name: `${String(idx + 1).padStart(2, '0')}_${(f.label || 'photo').replace(/[^\w가-힣.-]/g, '')}.jpg`,
+          mimeType: 'image/jpeg',
+          base64: (f.dataUrl || '').split(',')[1] || ''
+        })).filter(p => p.base64);
+        const resp = await fetch(ep, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'save_photos',
+            token: tk,
+            folderName,
+            photos,
+            resultText: (resultText || '').trim()
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || '저장 실패');
+        if (wrap) {
+          wrap.style.display = 'block';
+          wrap.innerHTML = `✅ 드라이브 저장 완료: <a href="${escapeHtml(data.folderUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); font-weight:700;">📁 ${escapeHtml(data.folderName)} (${data.savedCount}장)</a>`;
+        }
+        return true;
+      } catch (err) {
+        if (wrap) {
+          wrap.style.display = 'block';
+          wrap.innerHTML = `<span style="color:var(--danger);">⚠️ 드라이브 사진 저장 실패: ${escapeHtml(err.message)}</span>`;
+        }
         return false;
       }
     }
