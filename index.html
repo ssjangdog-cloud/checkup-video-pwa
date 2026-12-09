@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v31</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v32</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -227,15 +227,9 @@
         검진결과지, 약봉투, 처방전, 낱알을 사진으로 찍거나 갤러리에서 고르세요. AI가 종류를 자동 구별해 각각에 맞게 정리합니다.
       </p>
       <div class="btn-row">
-        <button class="btn btn-primary" id="startPhotoCamBtn">📸 사진 연속 촬영</button>
-      </div>
-      <div class="btn-row" style="margin-top:8px;">
-        <label class="btn btn-outline btn-sm" style="margin:0;">
-          📷 기본 카메라 1장
-          <input type="file" id="photoCamInput" accept="image/*" capture="environment" hidden />
-        </label>
-        <label class="btn btn-outline btn-sm" style="margin:0;">
-          🖼️ 사진 여러 장 고르기
+        <button class="btn btn-primary" id="startPhotoCamBtn">📸 사진촬영</button>
+        <label class="btn btn-outline" style="margin:0;">
+          🖼️ 갤러리
           <input type="file" id="photoGalleryInput" accept="image/*" multiple hidden />
         </label>
       </div>
@@ -268,8 +262,7 @@
       <div class="status-text" id="statusText"></div>
 
       <div class="btn-row" style="margin-top:10px;">
-        <button class="btn btn-outline" id="runLocalOcrBtn" disabled>🔍 무료 기기 OCR</button>
-        <button class="btn btn-primary" id="runAiVisionBtn" disabled>🤖 AI 자동 판별 · 정리</button>
+        <button class="btn btn-primary full" id="runAiVisionBtn" disabled>🤖 AI 자동 판별 · 정리</button>
       </div>
 
       <details style="margin-top:12px; border-top:1px solid var(--border); padding-top:10px;">
@@ -500,7 +493,7 @@
       setTimeout(() => setProgress(0, ''), 1200);
     }
 
-    [$('photoCamInput'), $('photoGalleryInput')].forEach(el => {
+    [$('photoGalleryInput')].filter(Boolean).forEach(el => {
       el.addEventListener('change', e => {
         addPhotoFiles(e.target.files);
         e.target.value = '';
@@ -516,7 +509,7 @@
       const grid = $('framesGrid');
       if (!frames.length) {
         grid.innerHTML = '<div class="hint" style="grid-column:1/-1; margin:0;">사진을 찍거나 올리면 여기에 표시됩니다.</div>';
-        $('runLocalOcrBtn').disabled = true;
+        if ($('runLocalOcrBtn')) $('runLocalOcrBtn').disabled = true;
         $('runAiVisionBtn').disabled = true;
         return;
       }
@@ -548,7 +541,7 @@
         grid.appendChild(div);
       });
       const hasSel = frames.some(f => f.selected);
-      $('runLocalOcrBtn').disabled = !hasSel;
+      if ($('runLocalOcrBtn')) $('runLocalOcrBtn').disabled = !hasSel;
       $('runAiVisionBtn').disabled = !hasSel;
     }
 
@@ -1231,7 +1224,7 @@
     });
 
     // 5. 무료 기기 OCR -> 핵심 항목 추출
-    $('runLocalOcrBtn').addEventListener('click', async () => {
+    $('runLocalOcrBtn')?.addEventListener('click', async () => {
       const sel = frames.filter(f => f.selected);
       if (!sel.length) return;
       if (typeof Tesseract === 'undefined') {
