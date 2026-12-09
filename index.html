@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v30</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v31</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -331,19 +331,13 @@
         <button class="btn btn-outline" id="clearBtn" style="flex:1;">🗑️ 비우기</button>
       </div>
       <div style="margin-top:8px;">
-        <button class="btn btn-primary full" id="sendPcBtn">🖥️ PC 화면으로 바로 보내기</button>
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
-        <button class="btn btn-primary btn-sm" id="sendDriveBtn">☁️ 드라이브</button>
-        <button class="btn btn-outline btn-sm" id="sendHanmailBtn">📧 한메일</button>
-        <button class="btn btn-sm" id="sendKakaoBtn" style="background:#FEE500; color:#191919;">💬 카톡 바로</button>
+        <button class="btn btn-primary full" id="sendPcBtn">🖥️ PC 화면으로 다시 보내기</button>
       </div>
       <div style="margin-top:6px;">
         <button class="btn btn-outline full btn-sm" id="shareAllBtn">📤 다른 앱·카톡으로 전체 글 한 번에 공유</button>
       </div>
       <p class="hint" style="margin:8px 0 0; font-size:11.5px;">
-        · 카톡 바로: 카카오 API 200자 제한 때문에 <b>1개 메시지</b>(핵심 내용 + 전체 보기 링크)로만 전송됩니다.<br/>
-        · 전체 글을 카톡 말풍선 1개에 그대로 넣으려면 아래 <b>공유</b> 버튼 → 카카오톡을 눌러 주세요.
+        · 결과가 나오면 연결된 PC 화면으로 자동 전송됩니다.
       </p>
     </section>
   </main>
@@ -1228,7 +1222,8 @@
         }]);
         const prev = $('resultText').value.trim();
         $('resultText').value = prev ? prev + '\n\n' + text : text;
-        setProgress(100, '직접 입력 검색이 완료되었습니다!');
+        setProgress(100, '직접 입력 검색 완료 · PC로 자동 전송 중...');
+        await sendToPc($('resultText').value, { auto: true });
         setTimeout(() => setProgress(0, ''), 1800);
       } catch (err) {
         setProgress(0, '검색 오류: ' + err.message);
@@ -1314,7 +1309,8 @@
       };
       addCalculatedMetrics(structuredData);
       renderStructuredView();
-      setProgress(100, '항목별 정리가 끝났습니다!');
+      setProgress(100, '항목별 정리 완료 · PC로 자동 전송 중...');
+      await sendToPc(getExportText(), { auto: true });
       setTimeout(() => setProgress(0, ''), 2000);
     });
 
@@ -1432,7 +1428,8 @@
           structuredData.drugText = await buildDrugText(structuredData.drugs);
         }
         renderStructuredView();
-        setProgress(100, '자동 판별 및 정리가 완료됐습니다!');
+        setProgress(100, '자동 판별 및 정리 완료 · PC로 자동 전송 중...');
+        await sendToPc(getExportText(), { auto: true });
         setTimeout(() => setProgress(0, ''), 2000);
       } catch (err) {
         setProgress(0, '오류: ' + err.message);
@@ -1462,7 +1459,7 @@
       renderStructuredView();
     });
 
-    $('sendDriveBtn').addEventListener('click', async () => {
+    $('sendDriveBtn')?.addEventListener('click', async () => {
       const txt = getExportText();
       if (!txt) {
         alert('보낼 내용이 없습니다.');
@@ -1494,7 +1491,7 @@
       a.click();
     });
 
-    $('sendHanmailBtn').addEventListener('click', async () => {
+    $('sendHanmailBtn')?.addEventListener('click', async () => {
       const txt = getExportText();
       if (!txt) {
         alert('보낼 내용이 없습니다.');
@@ -1638,7 +1635,7 @@
       window.location.href = url;
     }
 
-    $('sendKakaoBtn').addEventListener('click', async () => {
+    $('sendKakaoBtn')?.addEventListener('click', async () => {
       const txt = getExportText();
       if (!txt) {
         alert('보낼 내용이 없습니다.');
@@ -1732,18 +1729,20 @@
     let pcPollTimer = null;
     let lastReceivedId = '';
 
-    $('sendPcBtn').addEventListener('click', async () => {
-      const txt = getExportText();
-      if (!txt) {
-        alert('보낼 내용이 없습니다.');
-        return;
+    async function sendToPc(txt, { auto = false } = {}) {
+      const content = (txt || '').trim();
+      if (!content) {
+        if (!auto) alert('보낼 내용이 없습니다.');
+        return false;
       }
       const ep = localStorage.getItem('checkup_pc_ep') || '';
       const tk = localStorage.getItem('checkup_pc_tk') || '';
       if (!ep || !tk) {
-        alert('먼저 PC 연결 주소와 토큰을 설정해 주세요.');
-        $('openSettingsBtn').click();
-        return;
+        if (!auto) {
+          alert('먼저 PC 연결 주소와 토큰을 설정해 주세요.');
+          $('openSettingsBtn').click();
+        }
+        return false;
       }
       const btn = $('sendPcBtn');
       const orig = btn.textContent;
@@ -1753,17 +1752,25 @@
         const resp = await fetch(ep, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ token: tk, id: String(Date.now()), text: txt })
+          body: JSON.stringify({ token: tk, id: String(Date.now()), text: content })
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) throw new Error(data.error || '전송 실패');
-        btn.textContent = '✅ PC 화면에 전송됨!';
-        setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2200);
+        btn.textContent = auto ? '✅ PC 화면에 자동 전송됨!' : '✅ PC 화면에 전송됨!';
+        if (auto) setProgress(100, '✅ 결과가 PC 화면으로 자동 전송됐습니다!');
+        setTimeout(() => { btn.textContent = '🖥️ PC 화면으로 다시 보내기'; btn.disabled = false; }, 2200);
+        return true;
       } catch (err) {
-        btn.textContent = orig;
+        btn.textContent = '🖥️ PC 화면으로 다시 보내기';
         btn.disabled = false;
-        alert('PC 전송 중 오류가 발생했습니다: ' + err.message);
+        if (!auto) alert('PC 전송 중 오류가 발생했습니다: ' + err.message);
+        else setProgress(0, 'PC 자동 전송 실패: ' + err.message);
+        return false;
       }
+    }
+
+    $('sendPcBtn').addEventListener('click', async () => {
+      await sendToPc(getExportText(), { auto: false });
     });
 
     async function pollPcOnce() {
