@@ -191,7 +191,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v34</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v35</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -324,11 +324,7 @@
       </div>
       <textarea class="result-box" id="resultText" style="min-height:280px; margin-top:4px;" placeholder="분석이 끝나면 여기에 검사항목 · 결과치 · 참고치가 텍스트로 깔끔하게 나열됩니다."></textarea>
 
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <button class="btn btn-teal" id="copyBtn" style="flex:2;">📋 전체 텍스트 복사</button>
-        <button class="btn btn-outline" id="clearBtn" style="flex:1;">🗑️ 비우기</button>
-      </div>
-      <div style="margin-top:8px;">
+      <div style="margin-top:10px;">
         <button class="btn btn-primary full" id="sendPcBtn">🖥️ PC 화면으로 다시 보내기</button>
       </div>
       <div style="margin-top:6px;">
@@ -1444,7 +1440,7 @@
       return $('resultText').value.trim();
     }
 
-    $('copyBtn').addEventListener('click', async () => {
+    $('copyBtn')?.addEventListener('click', async () => {
       const txt = getExportText();
       if (!txt) {
         alert('복사할 내용이 없습니다.');
@@ -1457,7 +1453,7 @@
       setTimeout(() => { btn.textContent = orig; }, 1600);
     });
 
-    $('clearBtn').addEventListener('click', () => {
+    $('clearBtn')?.addEventListener('click', () => {
       structuredData = null;
       renderStructuredView();
     });
