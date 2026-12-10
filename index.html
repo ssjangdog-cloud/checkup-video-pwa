@@ -2374,10 +2374,10 @@
         const items = (e.clipboardData && e.clipboardData.items) ? Array.prototype.slice.call(e.clipboardData.items) : [];
         const files = [];
         items.forEach(it => {
-          if (it.kind === 'file' && it.type && (it.type.indexOf('image/') === 0 || it.type === 'application/pdf')) {
-            const f = it.getAsFile();
-            if (f) files.push(f);
-          }
+          if (it.kind !== 'file') return;
+          // 탐색기에서 복사한 PDF는 MIME이 비어 오는 경우가 있어 파일 이름까지 본다
+          const f = it.getAsFile();
+          if (f && ((f.type && f.type.indexOf('image/') === 0) || isPdfFile(f))) files.push(f);
         });
         if (!files.length) return;
         e.preventDefault();
