@@ -360,7 +360,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v38</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v39</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -399,16 +399,16 @@
       <div id="lpApp">
         <section class="lp-card lp-noprint" id="lpInputCard">
           <div class="lp-firstrun">
-            <b>1)</b> 결과지 사진을 붙여넣기(<b>Ctrl</b>+<b>V</b>)·끌어놓기·파일·카메라로 추가 → <b>2)</b> <b>✨ AI로 정리</b> → <b>3)</b> 확인·수정 후 <b>🖨️ 인쇄</b>
+            <b>1)</b> 결과지 사진·PDF를 붙여넣기(<b>Ctrl</b>+<b>V</b>)·끌어놓기·파일·카메라로 추가 → <b>2)</b> <b>✨ AI로 정리</b> → <b>3)</b> 확인·수정 후 <b>🖨️ 인쇄</b>
           </div>
           <div class="lp-drop" id="lpDrop">
-            <p class="lp-dz-title">결과지를 여기에 끌어다 놓으세요</p>
-            <p class="lp-dz-sub">화면 캡처는 <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 후 이 화면에서 <kbd>Ctrl</kbd>+<kbd>V</kbd> — 바로 추가됩니다</p>
+            <p class="lp-dz-title">결과지 사진 · PDF를 여기에 끌어다 놓으세요</p>
+            <p class="lp-dz-sub">화면 캡처는 <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 후 이 화면에서 <kbd>Ctrl</kbd>+<kbd>V</kbd> — 바로 추가됩니다<br />PDF는 끌어놓기·파일 선택 모두 되고, 쪽마다 이미지로 바꿔 순서대로 넣습니다</p>
             <div class="lp-row">
-              <button class="lp-btn" id="lpBtnFile" type="button">🖼️ 파일 선택</button>
+              <button class="lp-btn" id="lpBtnFile" type="button">🖼️ 사진 · PDF 선택</button>
               <button class="lp-btn" id="lpBtnCam" type="button">📸 카메라</button>
             </div>
-            <input type="file" id="lpFileInput" accept="image/*" multiple hidden />
+            <input type="file" id="lpFileInput" accept="image/*,.pdf,application/pdf" multiple hidden />
             <input type="file" id="lpCamInput" accept="image/*" capture="environment" hidden />
           </div>
           <div class="lp-thumbs" id="lpThumbs"></div>
@@ -2151,6 +2151,7 @@
       const FLAG = { normal: { label: '정상' }, high: { label: '높음 ▲' }, low: { label: '낮음 ▼' }, caution: { label: '주의' } };
       const CYCLE = ['normal', 'high', 'low', 'caution'];
       const st = { images: [], data: null, comment: '', busy: false, cam: null };
+      let lpJobChain = Promise.resolve();
 
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2219,18 +2220,135 @@
       }
 
       function addFiles(list) {
-        const files = Array.from(list || []).filter(f => f && f.type && f.type.indexOf('image/') === 0);
-        if (!files.length) { setLpStatus('이미지 파일이 아닙니다. PNG · JPG 사진을 넣어 주세요.', 'warn'); return Promise.resolve(); }
-        setLpStatus(files.length + '장을 불러오는 중...', 'run');
+        const job = lpJobChain.then(() => addFilesInner(list));
+        lpJobChain = job.catch(() => {});
+        return job;
+      }
+
+      function isPdfFile(f) {
+        if (!f) return false;
+        const t = String(f.type || '').toLowerCase();
+        if (t === 'application/pdf') return true;
+        return /\.pdf$/i.test(String(f.name || ''));
+      }
+
+      /* ---------- PDF → 페이지별 이미지 (pdf.js, CDN에서 필요할 때만 받음) ---------- */
+      const PDFJS_VERSION = '3.11.174';
+      const PDFJS_SOURCES = [
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/' + PDFJS_VERSION + '/pdf.min.js',
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@' + PDFJS_VERSION + '/build/pdf.min.js'
+      ];
+      let pdfjsLoading = null;
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve(s);
+          s.onerror = () => { try { s.remove(); } catch (e) {} reject(new Error('load:' + src)); };
+          document.head.appendChild(s);
+        });
+      }
+
+      function ensurePdfJs() {
+        if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+        if (pdfjsLoading) return pdfjsLoading;
+        pdfjsLoading = (async () => {
+          let lastErr = null;
+          for (let i = 0; i < PDFJS_SOURCES.length; i++) {
+            const src = PDFJS_SOURCES[i];
+            try {
+              await loadScriptOnce(src);
+              if (window.pdfjsLib) {
+                try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = src.replace(/pdf\.min\.js$/, 'pdf.worker.min.js'); } catch (e) {}
+                return window.pdfjsLib;
+              }
+            } catch (e) { lastErr = e; }
+          }
+          pdfjsLoading = null;
+          throw lastErr || new Error('pdfjs-load');
+        })();
+        return pdfjsLoading;
+      }
+
+      // PDF 한 개를 쪽별 JPEG로 바꾸어 st.images에 넣을 상태 배열로 돌려준다.
+      async function pdfToStates(file) {
+        const pdfjsLib = await ensurePdfJs();
+        const buf = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = () => reject(new Error('read'));
+          fr.readAsArrayBuffer(file);
+        });
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const total = pdf.numPages || 0;
+        const out = [];
+        try {
+          for (let p = 1; p <= total; p++) {
+            setLpStatus('PDF 변환 중 (' + p + '/' + total + ')...', 'run');
+            const page = await pdf.getPage(p);
+            try {
+              const BASE = 2.0, MAXPX = 2400;
+              const v0 = page.getViewport({ scale: BASE });
+              const shrink = Math.min(1, MAXPX / Math.max(v0.width, v0.height));
+              const vp = shrink < 1 ? page.getViewport({ scale: BASE * shrink }) : v0;
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.round(vp.width));
+              c.height = Math.max(1, Math.round(vp.height));
+              const g = c.getContext('2d');
+              g.fillStyle = '#ffffff';
+              g.fillRect(0, 0, c.width, c.height);
+              await page.render({ canvasContext: g, viewport: vp }).promise;
+              out.push(toState(c.toDataURL('image/jpeg', 0.92), (file.name || 'document.pdf') + ' ' + p + '쪽'));
+            } finally {
+              try { page.cleanup(); } catch (e) {}
+            }
+          }
+        } finally {
+          try { pdf.destroy(); } catch (e) {}
+        }
+        return out;
+      }
+
+      function pdfErrorMessage(file, err) {
+        const m = String((err && err.message) || '');
+        const nm = '"' + (file && file.name ? file.name : 'PDF') + '"';
+        if (/password/i.test(m)) return nm + '은(는) 암호가 걸린 PDF입니다. 암호를 푼 뒤 다시 시도해 주세요.';
+        if (/pdfjs-load|^load:http|Failed to fetch|NetworkError/i.test(m)) return 'PDF를 여는 기능을 내려받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+        if (/read$/.test(m)) return nm + '을(를) 읽지 못했습니다. 파일이 손상되지 않았는지 확인해 주세요.';
+        return nm + '을(를) 변환하지 못했습니다. 다른 PDF나 사진으로 시도해 주세요.';
+      }
+
+      function addFilesInner(list) {
+        const files = Array.from(list || []).filter(f => f && ((f.type && f.type.indexOf('image/') === 0) || isPdfFile(f)));
+        if (!files.length) { setLpStatus('이미지(JPG · PNG) 또는 PDF 파일을 넣어 주세요.', 'warn'); return Promise.resolve(); }
+        setLpStatus(files.length + '개 파일을 불러오는 중...', 'run');
+        let added = 0, failed = 0;
         let chain = Promise.resolve();
         files.forEach(f => {
-          chain = chain.then(() => compressImage(f).then(s => { st.images.push(s); }).catch(() => {
-            setLpStatus('"' + (f.name || '사진') + '"을(를) 읽지 못했습니다. PNG나 JPG로 저장해 다시 시도해 주세요.', 'warn');
-          }));
+          chain = chain.then(() => {
+            if (isPdfFile(f)) {
+              return pdfToStates(f).then(states => {
+                states.forEach(s => st.images.push(s));
+                added += states.length;
+                renderThumbs();
+              }).catch(err => { failed++; setLpStatus(pdfErrorMessage(f, err), 'warn'); });
+            }
+            return compressImage(f).then(s => {
+              st.images.push(s);
+              added++;
+              renderThumbs();
+            }).catch(() => {
+              failed++;
+              setLpStatus('"' + (f.name || '사진') + '"을(를) 읽지 못했습니다. PNG나 JPG로 저장해 다시 시도해 주세요.', 'warn');
+            });
+          });
         });
         return chain.then(() => {
           renderThumbs();
-          setLpStatus(st.images.length + '장 준비됨. ✨ AI로 정리해 주세요.');
+          if (!added) { if (!failed) setLpStatus('추가된 쪽이 없습니다.', 'warn'); return; }
+          setLpStatus(st.images.length + '쪽 준비됨.' + (failed ? ' 일부 파일은 읽지 못했습니다.' : ' ✨ AI로 정리해 주세요.'), failed ? 'warn' : 'ok');
         });
       }
 
@@ -2254,14 +2372,14 @@
         const items = (e.clipboardData && e.clipboardData.items) ? Array.prototype.slice.call(e.clipboardData.items) : [];
         const files = [];
         items.forEach(it => {
-          if (it.kind === 'file' && it.type && it.type.indexOf('image/') === 0) {
+          if (it.kind === 'file' && it.type && (it.type.indexOf('image/') === 0 || it.type === 'application/pdf')) {
             const f = it.getAsFile();
             if (f) files.push(f);
           }
         });
         if (!files.length) return;
         e.preventDefault();
-        addFiles(files).then(() => setLpStatus('붙여넣은 이미지 ' + files.length + '장을 추가했습니다. ✨ AI로 정리해 주세요.', 'ok'));
+        addFiles(files).then(() => setLpStatus('붙여넣은 파일 ' + files.length + '개를 추가했습니다.' + (st.images.length ? ' ✨ AI로 정리해 주세요.' : ''), st.images.length ? 'ok' : 'warn'));
       });
 
       (function () {
