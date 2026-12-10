@@ -1,4 +1,4 @@
-const CACHE_NAME = 'checkup-video-pwa-v36';
+const CACHE_NAME = 'checkup-video-pwa-v37';
 const ASSETS = [
   './',
   './index.html',

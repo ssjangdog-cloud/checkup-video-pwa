@@ -187,19 +187,181 @@
       width: 100%; border: 1px solid var(--border); border-radius: 10px; touch-action: none; cursor: crosshair;
       max-height: 60vh; object-fit: contain;
     }
+
+    /* ===== PC 화면 탭 ===== */
+    .pc-tabs {
+      display: flex; gap: 6px; background: #fff; border: 1px solid var(--border);
+      border-radius: 14px; padding: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .pc-tab {
+      flex: 1; border: 0; background: transparent; color: var(--muted); font-family: inherit;
+      font-weight: 700; font-size: 13.5px; padding: 10px 6px; border-radius: 10px; cursor: pointer;
+      transition: 0.15s; white-space: nowrap;
+    }
+    .pc-tab:hover { background: #f1f5f9; color: var(--text); }
+    .pc-tab.active { background: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(15,82,186,0.25); }
+    #pcTabRecv { display: block; }
+    #pcTabPrint { display: none; }
+    body.lp-print-active #pcTabRecv { display: none; }
+    body.lp-print-active #pcTabPrint { display: block; }
+
+    /* ===== 🖨️ 검사결과 한글화 · 프린트 ===== */
+    #lpApp { display: flex; flex-direction: column; gap: 12px; }
+    .lp-card { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .lp-firstrun { font-size: 12.5px; color: #475569; background: #f8fbfa; border: 1px solid #e3efec; border-radius: 10px; padding: 9px 11px; margin: 0 0 10px; line-height: 1.6; }
+    .lp-firstrun b { color: #0b5d57; }
+    .lp-drop { border: 2px dashed #c9d6d6; border-radius: 12px; padding: 16px 12px; text-align: center; background: #fbfdfd; color: var(--muted); transition: 0.15s; }
+    .lp-drop.over { border-color: var(--teal); background: #f0fdfa; }
+    .lp-dz-title { margin: 0 0 4px; font-size: 14.5px; font-weight: 700; color: #334155; }
+    .lp-dz-sub { margin: 0 0 10px; font-size: 12.5px; }
+    .lp-drop kbd { font-family: inherit; font-weight: 700; background: #eef2f3; border: 1px solid #d7dee0; border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; font-size: 12px; color: #334155; }
+    .lp-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .lp-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      border-radius: 11px; padding: 9px 14px; font-size: 13.5px; font-weight: 700;
+      font-family: inherit; cursor: pointer; transition: 0.15s; white-space: nowrap;
+    }
+    .lp-btn:hover { background: #f8fafc; }
+    .lp-btn.lp-primary { background: var(--teal); border-color: var(--teal); color: #fff; box-shadow: 0 2px 8px rgba(13,148,136,0.22); }
+    .lp-btn.lp-primary:hover { background: #0b7c72; border-color: #0b7c72; }
+    .lp-btn.lp-ghost { border-color: transparent; color: var(--muted); background: transparent; }
+    .lp-btn.lp-ghost:hover { background: #f1f5f9; color: var(--text); }
+    .lp-btn[disabled] { opacity: 0.55; cursor: progress; }
+    .lp-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 11px; }
+    .lp-status { font-size: 12.5px; color: var(--muted); min-height: 18px; margin-top: 8px; line-height: 1.5; word-break: break-all; }
+    .lp-status.warn { color: #a85b00; }
+    .lp-status.run { color: #0b5d57; font-weight: 700; }
+    .lp-status.ok { color: #0b6b4f; }
+    .lp-keynote { font-size: 12px; margin-top: 6px; line-height: 1.6; }
+    .lp-keynote .ok { color: #0b6b4f; }
+    .lp-keynote .warn { color: #a85b00; }
+    .lp-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-top: 10px; }
+    .lp-thumbs:empty { display: none; }
+    .lp-thumb { position: relative; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #f8fafb; aspect-ratio: 3/4; }
+    .lp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+    .lp-thumb .idx { position: absolute; left: 5px; top: 5px; background: rgba(13,148,136,0.92); color: #fff; font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 999px; line-height: 17px; }
+    .lp-thumb .del { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(17,24,39,0.72); color: #fff; font-size: 12px; cursor: pointer; line-height: 1; }
+    .lp-thumb .del:hover { background: #dc2626; }
+    .lp-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .lp-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+    .lp-count b { color: #0b5d57; }
+    .lp-hint { font-size: 11.8px; color: var(--muted); margin: 0 0 10px; line-height: 1.55; }
+
+    /* 안내서(인쇄물) */
+    .lp-sheet { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; max-width: 830px; margin: 0 auto; color: #111827; }
+    .lp-sheet h1.lp-title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; padding: 0 0 9px; border-bottom: 2.5px solid var(--teal); font-size: 16px; font-weight: 800; letter-spacing: -0.4px; color: #0b5d57; }
+    .lp-title .tag { font-size: 10.5px; font-weight: 600; color: #94a3b8; letter-spacing: 0; }
+    .lp-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin: 10px 0 14px; }
+    .lp-meta > span { display: inline-flex; align-items: baseline; gap: 6px; }
+    .lp-meta .k { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .lp-summary { border: 1px solid #bfe8d8; border-radius: 10px; padding: 10px 13px; margin: 0 0 13px; background: #e6f6ef; color: #0b6b4f; }
+    .lp-summary.alert { background: #fffaf3; border-color: #ffdba8; color: #7c4a08; }
+    .lp-summary .stitle { font-weight: 800; font-size: 13px; margin-bottom: 5px; }
+    .lp-summary .sbody { font-size: 12.5px; line-height: 1.5; }
+    .lp-summary ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .lp-summary li { display: flex; gap: 7px; align-items: baseline; font-size: 12.5px; flex-wrap: wrap; color: #111827; }
+    .lp-summary .sname { font-weight: 700; }
+    .lp-summary .sval { font-variant-numeric: tabular-nums; color: #374151; }
+    .lp-summary .sref { color: #9aa6ad; font-size: 11.5px; }
+    .lp-summary .legend { margin-top: 7px; font-size: 11px; color: #8a6a3a; }
+    .lp-comment { border-left: 3px solid var(--teal); background: #f6fbfa; padding: 8px 11px; border-radius: 0 8px 8px 0; margin: 0 0 14px; }
+    .lp-comment .clabel { font-size: 11px; color: #0b5d57; font-weight: 800; margin-bottom: 3px; }
+    .lp-comment .cbody { font-size: 13.5px; white-space: pre-wrap; line-height: 1.6; min-height: 19px; }
+    .lp-comment .cbody:empty:before { content: attr(data-ph); color: #9aa6ad; }
+    .lp-comment .sub { font-weight: 500; color: #94a3b8; font-size: 10.5px; }
+    .lp-cat { margin: 0 0 12px; }
+    .lp-cat h3 { margin: 0 0 5px; font-size: 13px; font-weight: 800; color: #0b4f4a; display: flex; align-items: center; gap: 7px; }
+    .lp-cat h3:before { content: ""; width: 4px; height: 13px; border-radius: 2px; background: var(--teal); display: inline-block; flex: none; }
+    .lp-sheet table { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; }
+    .lp-sheet thead th { background: #f1f6f5; color: #33534f; font-weight: 700; font-size: 11px; text-align: left; padding: 5px 7px; border-bottom: 1px solid #d9e6e3; }
+    .lp-sheet tbody td { padding: 6px 7px; border-bottom: 1px solid #eef2f1; vertical-align: top; }
+    .lp-sheet tbody tr:last-child td { border-bottom: 1px solid #dbe7e4; }
+    .lp-sheet th.c-name, .lp-sheet td.c-name { width: 50%; }
+    .lp-sheet th.c-val, .lp-sheet td.c-val { width: 15%; }
+    .lp-sheet th.c-ref, .lp-sheet td.c-ref { width: 20%; }
+    .lp-sheet th.c-flag, .lp-sheet td.c-flag { width: 15%; }
+    .lp-sheet .ko { display: block; font-weight: 700; line-height: 1.35; }
+    .lp-sheet .desc { display: block; font-size: 10.8px; color: var(--muted); margin-top: 2px; line-height: 1.4; font-weight: 400; }
+    .lp-sheet td.c-val { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+    .lp-sheet td.c-ref { color: #4b5563; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 11.8px; }
+    .lp-sheet td.c-flag { white-space: nowrap; }
+    .lp-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid transparent; white-space: nowrap; line-height: 17px; }
+    .lp-badge.normal { background: #e6f6ef; color: #0b6b4f; border-color: #bfe8d8; }
+    .lp-badge.high { background: #fdeaea; color: #b42318; border-color: #f8cccc; }
+    .lp-badge.low { background: #e8efff; color: #1d4ed8; border-color: #cdd9fb; }
+    .lp-badge.caution { background: #fff3df; color: #a85b00; border-color: #ffdba8; }
+    .lp-sheet td.c-flag .lp-badge { cursor: pointer; }
+    .lp-sheet td.c-flag .lp-badge:hover { outline: 2px solid rgba(13,148,136,0.25); }
+    .lp-sheet [contenteditable] { outline: none; border-radius: 4px; }
+    .lp-sheet [contenteditable]:hover { background: #f7faf9; }
+    .lp-sheet [contenteditable]:focus { background: #f0fdfa; box-shadow: 0 0 0 2px #b8e3da; }
+    .lp-rowdel { border: 0; background: transparent; color: #cbd5d1; font-size: 12px; cursor: pointer; margin-left: 4px; padding: 0 3px; vertical-align: middle; }
+    .lp-rowdel:hover { color: #dc2626; }
+    .lp-addrow { border: 1px dashed #d7e2df; background: #fbfdfd; color: #7c8c8a; font-size: 11.5px; border-radius: 8px; padding: 4px 10px; margin: 5px 0 0; cursor: pointer; width: 100%; font-family: inherit; }
+    .lp-addrow:hover { border-color: var(--teal); color: #0b5d57; background: #f0fdfa; }
+    .lp-foot { margin-top: 14px; padding-top: 9px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; font-size: 11px; color: #4b5563; }
+    .lp-foot .disc { color: #8a9499; }
+    .lp-cam { background: #0b1020; border-radius: 10px; overflow: hidden; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; }
+    .lp-cam video { width: 100%; height: 100%; object-fit: contain; background: #0b1020; }
+    #lpZoomDialog { background: #0b1020; border: 0; padding: 0; max-width: 96vw; width: auto; }
+    #lpZoomDialog img { display: block; max-width: 96vw; max-height: 88vh; width: auto; height: auto; }
+
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body.lp-print-active { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      body.lp-print-active header,
+      body.lp-print-active #scannerMain,
+      body.lp-print-active #pcTabs,
+      body.lp-print-active .lp-noprint { display: none !important; }
+      body.lp-print-active #pcReceiverMain { display: block !important; max-width: none !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+      body.lp-print-active #lpApp { display: block !important; }
+      body.lp-print-active .lp-card { border: 0 !important; padding: 0 !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; }
+      body.lp-print-active .lp-sheet { border: 0 !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; max-width: none !important; width: auto !important; box-shadow: none !important; }
+      body.lp-print-active * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body.lp-print-active .lp-title { font-size: 12.5pt; border-bottom: 2pt solid var(--teal); }
+      body.lp-print-active .lp-meta { font-size: 9.5pt; margin: 8px 0 10px; }
+      body.lp-print-active .lp-summary { padding: 7px 10px; break-inside: avoid; page-break-inside: avoid; }
+      body.lp-print-active .lp-summary .stitle { font-size: 9.8pt; }
+      body.lp-print-active .lp-summary li,
+      body.lp-print-active .lp-summary .sbody { font-size: 8.8pt; }
+      body.lp-print-active .lp-comment { break-inside: avoid; page-break-inside: avoid; padding: 7px 10px; }
+      body.lp-print-active .lp-comment .cbody { font-size: 9.5pt; }
+      body.lp-print-active .lp-comment.is-empty { display: none !important; }
+      body.lp-print-active .lp-sheet [contenteditable]:empty:before { content: "" !important; }
+      body.lp-print-active .lp-cat h3 { font-size: 9.8pt; break-after: avoid; page-break-after: avoid; }
+      body.lp-print-active .lp-sheet table { font-size: 8.6pt; }
+      body.lp-print-active .lp-sheet thead { display: table-header-group; }
+      body.lp-print-active .lp-sheet thead th { font-size: 7.8pt; padding: 4px 6px; }
+      body.lp-print-active .lp-sheet tbody td { padding: 4px 6px; }
+      body.lp-print-active .lp-sheet .ko { font-size: 8.8pt; }
+      body.lp-print-active .lp-sheet .desc { font-size: 7.6pt; margin-top: 1px; }
+      body.lp-print-active .lp-sheet td.c-ref { font-size: 8.2pt; }
+      body.lp-print-active .lp-sheet tr,
+      body.lp-print-active .lp-cat,
+      body.lp-print-active .lp-foot { break-inside: avoid; page-break-inside: avoid; }
+      body.lp-print-active .lp-badge { font-size: 7.8pt; padding: 0 6px; line-height: 14px; }
+      body.lp-print-active .lp-foot { font-size: 7.8pt; margin-top: 12px; padding-top: 6px; }
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v36</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v37</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
     </div>
   </header>
 
-  <!-- PC 실시간 수신 전용 화면 -->
+  <!-- PC 전용 화면: 실시간 수신 + 검사결과 한글화 · 프린트 -->
   <main id="pcReceiverMain" style="display:none; max-width:920px;">
+    <div class="pc-tabs" id="pcTabs">
+      <button class="pc-tab active" id="pcTabBtnRecv" type="button">📡 실시간 수신</button>
+      <button class="pc-tab" id="pcTabBtnPrint" type="button">🖨️ 검사결과 한글화 · 프린트</button>
+    </div>
+
+    <div id="pcTabRecv">
     <section class="card">
       <div class="step-title" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <span>🖥️ 진료실 PC 실시간 수신 화면</span>
@@ -217,6 +379,49 @@
         <button class="btn btn-outline" id="exitPcModeBtn" style="flex:1; min-width:130px;">📱 스캐너로</button>
       </div>
     </section>
+    </div>
+
+    <!-- 🖨️ 검사결과 한글화 · 프린트 탭 -->
+    <div id="pcTabPrint">
+      <div id="lpApp">
+        <section class="lp-card lp-noprint" id="lpInputCard">
+          <div class="lp-firstrun">
+            <b>1)</b> 결과지 사진을 붙여넣기(<b>Ctrl</b>+<b>V</b>)·끌어놓기·파일·카메라로 추가 → <b>2)</b> <b>✨ AI로 정리</b> → <b>3)</b> 확인·수정 후 <b>🖨️ 인쇄</b>
+          </div>
+          <div class="lp-drop" id="lpDrop">
+            <p class="lp-dz-title">결과지를 여기에 끌어다 놓으세요</p>
+            <p class="lp-dz-sub">화면 캡처는 <kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> 후 이 화면에서 <kbd>Ctrl</kbd>+<kbd>V</kbd> — 바로 추가됩니다</p>
+            <div class="lp-row">
+              <button class="lp-btn" id="lpBtnFile" type="button">🖼️ 파일 선택</button>
+              <button class="lp-btn" id="lpBtnCam" type="button">📸 카메라</button>
+            </div>
+            <input type="file" id="lpFileInput" accept="image/*" multiple hidden />
+            <input type="file" id="lpCamInput" accept="image/*" capture="environment" hidden />
+          </div>
+          <div class="lp-thumbs" id="lpThumbs"></div>
+          <div class="lp-actions">
+            <button class="lp-btn lp-primary" id="lpBtnAnalyze" type="button">✨ AI로 한글 결과지 만들기</button>
+            <button class="lp-btn lp-ghost" id="lpBtnClear" type="button">전체 초기화</button>
+          </div>
+          <div class="lp-status" id="lpStatus"></div>
+          <div class="lp-keynote" id="lpKeyNote"></div>
+        </section>
+
+        <section class="lp-card" id="lpResultCard" style="display:none;">
+          <div class="lp-toolbar lp-noprint">
+            <button class="lp-btn lp-primary" id="lpPrintTop" type="button">🖨️ 바로 인쇄하기</button>
+            <button class="lp-btn" id="lpBtnReanalyze" type="button">🔄 다시 분석</button>
+            <button class="lp-btn lp-ghost" id="lpBtnNew" type="button">📄 새 결과지</button>
+            <span class="lp-count" id="lpCountInfo"></span>
+          </div>
+          <p class="lp-hint lp-noprint">화면에서 글자를 눌러 바로 고칠 수 있습니다. <b>판정 배지</b>를 누르면 정상 → 높음 ▲ → 낮음 ▼ → 주의 순서로 바뀝니다. 인쇄 대화상자에서 ‘배경 그래픽’을 켜면 색이 더 선명합니다.</p>
+          <article class="lp-sheet" id="lpSheet"></article>
+          <div class="lp-toolbar lp-noprint" style="justify-content:flex-end; margin:10px 0 0;">
+            <button class="lp-btn lp-primary" id="lpPrintBottom" type="button">🖨️ 바로 인쇄하기</button>
+          </div>
+        </section>
+      </div>
+    </div>
   </main>
 
   <main id="scannerMain">
@@ -394,6 +599,21 @@
       <button class="btn btn-outline" id="resetMaskBtn">되돌리기</button>
       <button class="btn btn-primary" id="applyMaskBtn">적용</button>
     </div>
+  </dialog>
+
+  <!-- 🖨️ 검사결과 한글화 · 프린트 탭: 카메라 · 확대 보기 -->
+  <dialog id="lpCamDialog" class="lp-noprint">
+    <h3 style="margin:0 0 8px;">📸 사진 촬영</h3>
+    <div class="lp-cam"><video id="lpCamVideo" playsinline muted autoplay></video></div>
+    <p class="hint" id="lpCamMsg" style="margin:8px 0 0;">결과지가 화면에 꽉 차게 맞춘 뒤 촬영하세요. 여러 장 찍을 수 있습니다.</p>
+    <div class="btn-row" style="margin-top:10px;">
+      <button class="btn btn-outline" id="lpBtnCamFallback">파일에서 고르기</button>
+      <button class="btn btn-teal" id="lpBtnShoot">📸 촬영</button>
+    </div>
+  </dialog>
+
+  <dialog id="lpZoomDialog" class="lp-noprint">
+    <img id="lpZoomImg" alt="결과지 확대" />
   </dialog>
 
   <script>
@@ -1905,6 +2125,738 @@
         history.replaceState({}, '', nextUrl);
       }
       if (mode === 'pc') enterPcMode();
+    })();
+
+    /* ============================================================
+       🖨️ 검사결과 한글화 · 프린트 탭 (PC 화면 두 번째 탭)
+       - 메디 스캐너에 저장된 Gemini 키(checkup_ai_key)를 그대로 씁니다.
+       - 결과지 사진 → Gemini 판독 → 쉬운 한글 표 → A4 인쇄
+       ============================================================ */
+    (function () {
+      const lp$ = id => document.getElementById(id);
+      const CATS = ['간 기능', '콜레스테롤·지질', '신장·요산', '혈당·당화혈색소', '혈액·빈혈', '전해질·갑상선·비타민·기타'];
+      const FLAG = { normal: { label: '정상' }, high: { label: '높음 ▲' }, low: { label: '낮음 ▼' }, caution: { label: '주의' } };
+      const CYCLE = ['normal', 'high', 'low', 'caution'];
+      const st = { images: [], data: null, comment: '', busy: false, cam: null };
+
+      const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      function isPrintTab() { return document.body.classList.contains('lp-print-active'); }
+
+      function setLpStatus(msg, kind) {
+        const el = lp$('lpStatus');
+        if (!el) return;
+        el.className = 'lp-status' + (kind ? ' ' + kind : '');
+        el.textContent = msg || '';
+      }
+
+      function scrub(s) { return String(s == null ? '' : s).replace(/\b(\d{6})\s*[-\u2013\u2014]\s*(\d{7})\b/g, '$1-*******'); }
+      function clean(s) { return scrub(String(s == null ? '' : s)).replace(/\s+/g, ' ').trim(); }
+
+      /* ---------- 키 상태 안내 ---------- */
+      function updateKeyNote() {
+        const el = lp$('lpKeyNote');
+        if (!el) return;
+        const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
+        const key = localStorage.getItem('checkup_ai_key') || '';
+        let html = '';
+        if (provider !== 'gemini') {
+          html = '<span class="warn">⚠️ 메디 스캐너 설정의 AI 제공사가 OpenAI로 되어 있습니다. 이 탭은 Gemini를 쓰므로 ⚙️ 설정에서 <b>Google Gemini</b>로 바꿔 주세요.</span> ';
+        } else if (!key) {
+          html = '<span class="warn">⚙️ 메디 스캐너 설정에 Gemini API 키를 넣으면 이 탭에서도 같은 키로 바로 동작합니다.</span> ';
+        } else {
+          html = '<span class="ok">🔑 메디 스캐너에 저장된 Gemini 키를 그대로 씁니다.</span>';
+        }
+        if (provider !== 'gemini' || !key) {
+          html += '<button class="lp-btn lp-ghost" id="lpOpenSettings" type="button" style="padding:2px 8px; font-size:11.5px;">⚙️ 설정 열기</button>';
+        }
+        el.innerHTML = html;
+        const b = lp$('lpOpenSettings');
+        if (b) b.addEventListener('click', () => { const s = lp$('openSettingsBtn'); if (s) s.click(); });
+      }
+
+      /* ---------- 이미지 추가 ---------- */
+      function toState(dataUrl, name) {
+        return { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 7), dataUrl: dataUrl, mime: 'image/jpeg', name: name || 'capture.jpg' };
+      }
+
+      function compressImage(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const MAX = 1700;
+              let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+              const sc = Math.min(1, MAX / Math.max(w, h));
+              w = Math.max(1, Math.round(w * sc)); h = Math.max(1, Math.round(h * sc));
+              const c = document.createElement('canvas');
+              c.width = w; c.height = h;
+              const g = c.getContext('2d');
+              g.fillStyle = '#ffffff';
+              g.fillRect(0, 0, w, h);
+              g.drawImage(im, 0, 0, w, h);
+              URL.revokeObjectURL(url);
+              resolve(toState(c.toDataURL('image/jpeg', 0.92), file.name));
+            } catch (err) { URL.revokeObjectURL(url); reject(err); }
+          };
+          im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+          im.src = url;
+        });
+      }
+
+      function addFiles(list) {
+        const files = Array.from(list || []).filter(f => f && f.type && f.type.indexOf('image/') === 0);
+        if (!files.length) { setLpStatus('이미지 파일이 아닙니다. PNG · JPG 사진을 넣어 주세요.', 'warn'); return Promise.resolve(); }
+        setLpStatus(files.length + '장을 불러오는 중...', 'run');
+        let chain = Promise.resolve();
+        files.forEach(f => {
+          chain = chain.then(() => compressImage(f).then(s => { st.images.push(s); }).catch(() => {
+            setLpStatus('"' + (f.name || '사진') + '"을(를) 읽지 못했습니다. PNG나 JPG로 저장해 다시 시도해 주세요.', 'warn');
+          }));
+        });
+        return chain.then(() => {
+          renderThumbs();
+          setLpStatus(st.images.length + '장 준비됨. ✨ AI로 정리해 주세요.');
+        });
+      }
+
+      function renderThumbs() {
+        const box = lp$('lpThumbs');
+        if (!box) return;
+        box.innerHTML = st.images.map((img, i) =>
+          '<div class="lp-thumb">'
+          + '<img src="' + img.dataUrl + '" alt="결과지 ' + (i + 1) + '쪽" data-zoom="' + i + '">'
+          + '<span class="idx">' + (i + 1) + '</span>'
+          + '<button class="del" data-del="' + img.id + '" title="삭제" type="button">✕</button>'
+          + '</div>'
+        ).join('');
+      }
+
+      /* ---------- 붙여넣기 · 끌어놓기 (인쇄 탭이 열려 있을 때만) ---------- */
+      document.addEventListener('paste', function (e) {
+        if (!isPrintTab()) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('input,textarea,[contenteditable="true"]')) return;
+        const items = (e.clipboardData && e.clipboardData.items) ? Array.prototype.slice.call(e.clipboardData.items) : [];
+        const files = [];
+        items.forEach(it => {
+          if (it.kind === 'file' && it.type && it.type.indexOf('image/') === 0) {
+            const f = it.getAsFile();
+            if (f) files.push(f);
+          }
+        });
+        if (!files.length) return;
+        e.preventDefault();
+        addFiles(files).then(() => setLpStatus('붙여넣은 이미지 ' + files.length + '장을 추가했습니다. ✨ AI로 정리해 주세요.', 'ok'));
+      });
+
+      (function () {
+        const dz = lp$('lpDrop');
+        if (!dz) return;
+        window.addEventListener('dragover', function (e) {
+          if (!isPrintTab()) return;
+          if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) {
+            e.preventDefault();
+            dz.classList.add('over');
+          }
+        });
+        window.addEventListener('dragleave', function (e) {
+          if (!e.relatedTarget || e.target === document.documentElement) dz.classList.remove('over');
+        });
+        window.addEventListener('drop', function (e) {
+          if (!isPrintTab()) return;
+          dz.classList.remove('over');
+          if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          addFiles(e.dataTransfer.files);
+        });
+      })();
+
+      /* ---------- 수치 · 참고치 판정 ---------- */
+      function firstNum(v) {
+        const m = String(v == null ? '' : v).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/);
+        return m ? parseFloat(m[0]) : null;
+      }
+      function parseRef(ref) {
+        const s = String(ref == null ? '' : ref)
+          .replace(/[–—−~∼]/g, '-').replace(/≤/g, '<').replace(/≥/g, '>')
+          .replace(/\s+/g, '').replace(/,/g, '');
+        if (!s) return null;
+        if (/^<\d/.test(s)) { const a = parseFloat(s.slice(1)); return isFinite(a) ? { max: a } : null; }
+        if (/^>\d/.test(s)) { const b = parseFloat(s.slice(1)); return isFinite(b) ? { min: b } : null; }
+        let m = s.match(/^(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/);
+        if (m) return { min: parseFloat(m[1]), max: parseFloat(m[2]) };
+        m = s.match(/^(-?\d+(?:\.\d+)?)(이하|미만)$/);
+        if (m) return { max: parseFloat(m[1]) };
+        m = s.match(/^(-?\d+(?:\.\d+)?)(이상|초과)$/);
+        if (m) return { min: parseFloat(m[1]) };
+        return null;
+      }
+      function flagFromValues(value, ref) {
+        const n = firstNum(value);
+        if (n == null) return null;
+        const r = parseRef(ref);
+        if (!r) return null;
+        if (r.min != null && n < r.min) return 'low';
+        if (r.max != null && n > r.max) return 'high';
+        if (r.min != null || r.max != null) return 'normal';
+        return null;
+      }
+
+      /* ---------- 정규화 ---------- */
+      function normSexAge(sex, age) {
+        let sx = String(sex == null ? '' : sex).trim();
+        if (/^(m|male|남|남자|남성)$/i.test(sx)) sx = '남';
+        else if (/^(f|female|여|여자|여성)$/i.test(sx)) sx = '여';
+        const ag = String(age == null ? '' : age).trim().replace(/세$/, '');
+        const out = [];
+        if (sx) out.push(sx);
+        if (ag) out.push(ag + '세');
+        return out.join(' / ');
+      }
+      function normDate(v) {
+        const s = String(v == null ? '' : v).trim();
+        if (!s) return '';
+        const m = s.match(/(\d{4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
+        if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+        return s;
+      }
+      function normFlag(f) {
+        const s = String(f == null ? '' : f).trim().toLowerCase();
+        if (/^(normal|ok|정상|n)$/.test(s)) return 'normal';
+        if (/^(high|h|↑|▲|높음|상승|양성)$/.test(s)) return 'high';
+        if (/^(low|l|↓|▼|낮음|저하)$/.test(s)) return 'low';
+        if (!s) return 'normal';
+        return 'caution';
+      }
+      function canonicalCat(name) {
+        const s = String(name == null ? '' : name);
+        if (/간\s*기능|ast|alt|ggt|빌리루빈|liver/i.test(s)) return CATS[0];
+        if (/지질|콜레스|cholesterol|lipid|중성지방|triglycer/i.test(s)) return CATS[1];
+        if (/신장|요산|콩팥|kidney|renal|bun|크레아티닌|creatinine|egfr|요소/i.test(s)) return CATS[2];
+        if (/혈당|당화|glucose|hba1c|당뇨/i.test(s)) return CATS[3];
+        if (/혈액|빈혈|blood|anemia|cbc|헤모글로빈|hemoglobin|적혈구|백혈구|혈소판/i.test(s)) return CATS[4];
+        return CATS[5];
+      }
+
+      function normalize(raw) {
+        if (!raw || typeof raw !== 'object') throw new Error('AI 응답을 해석하지 못했습니다.');
+        if (raw.ok === false) {
+          throw new Error(clean(raw.message) || '사진에서 검사결과지를 찾지 못했습니다. 결과지가 선명하게 보이는 사진으로 다시 시도해 주세요.');
+        }
+        const p = raw.patient || {};
+        const data = {
+          patient: { name: clean(p.name), sexAge: normSexAge(p.sex, p.age), examDate: normDate(p.examDate) },
+          categories: []
+        };
+        const bucket = {};
+        (Array.isArray(raw.categories) ? raw.categories : []).forEach(c => {
+          const name = canonicalCat(c && c.name);
+          const items = (c && Array.isArray(c.items)) ? c.items : [];
+          items.forEach(it => {
+            if (!it) return;
+            const nm = clean(it.name || it.ko);
+            if (!nm) return;
+            let flag = normFlag(it.flag);
+            const f = flagFromValues(it.value, it.ref);
+            if (f === 'high' || f === 'low') flag = f;
+            else if (f === 'normal' && flag !== 'caution') flag = 'normal';
+            if (!bucket[name]) bucket[name] = [];
+            bucket[name].push({ name: nm, desc: clean(it.desc), value: clean(it.value), ref: clean(it.ref), flag: flag });
+          });
+        });
+        CATS.forEach(cn => {
+          if (bucket[cn] && bucket[cn].length) data.categories.push({ name: cn, items: bucket[cn] });
+        });
+        if (!data.categories.length) {
+          throw new Error('결과지에서 검사 항목을 찾지 못했습니다. 사진이 흐리거나 잘린 경우 다시 찍어 주세요.');
+        }
+        return data;
+      }
+
+      /* ---------- Gemini 호출 ---------- */
+      const PROMPT = [
+        '당신은 내과 의원의 "검사결과 안내서" 작성 도우미입니다.',
+        '첨부된 사진은 진단검사 결과지(예: 이원의료재단, 대학병원, 건강검진 결과지)입니다. 사진이 여러 장이면 1쪽·2쪽을 이어 붙인 한 사람의 결과지로 봅니다.',
+        '',
+        '[가장 중요한 원칙]',
+        '- 사진에 실제로 보이는 항목과 수치만 읽습니다. 보이지 않는 검사나 값을 추측해서 채우지 마세요. 표준 검사 패널을 상상해서 만들면 안 됩니다.',
+        '- 수치는 결과지에 인쇄된 그대로(단위 포함) 옮깁니다. 반올림하거나 계산해서 바꾸지 마세요.',
+        '- 진단명, 질병 추정, 치료 지시, 걱정을 유발하는 표현은 쓰지 않습니다. 항목의 역할 설명만 씁니다.',
+        '- 사진이 검사결과지가 아니면 {"ok":false,"message":"검사결과지가 아니라는 설명"} 으로만 답합니다.',
+        '',
+        '[1] 환자 정보',
+        '- 성명(name): 결과지에 보이는 이름. 없으면 빈 문자열.',
+        '- 성별(sex): "남" 또는 "여" (M/F, Male/Female 표기도 변환). 없으면 빈 문자열.',
+        '- 나이(age): 숫자만 (예: 45). 없으면 빈 문자열.',
+        '- 검사일(examDate): 결과지에 보이는 검사일 또는 보고일을 YYYY-MM-DD로. 여러 날짜가 있으면 보고일(발행일)을 우선.',
+        '- 주민등록번호가 보이면 앞 6자리만 남기고 뒤는 -******* 로 마스킹하세요.',
+        '',
+        '[2] 분류',
+        '카테고리 이름은 아래 6개만 쓰세요. 항목이 없는 카테고리는 넣지 않습니다.',
+        '"간 기능", "콜레스테롤·지질", "신장·요산", "혈당·당화혈색소", "혈액·빈혈", "전해질·갑상선·비타민·기타"',
+        '각 카테고리 안의 순서는 결과지에 인쇄된 순서를 따릅니다.',
+        '',
+        '[3] 각 항목의 필드',
+        '- name: 환자가 바로 알아듣는 쉬운 한글 검사명. 원래 영문 약어나 원문이 있으면 괄호에 병기.',
+        '  좋은 예: "좋은 콜레스테롤 (HDL)", "간세포 손상 지표 (AST)", "신장 여과 기능 (eGFR)", "혈색소 (Hemoglobin)", "공복 혈당 (Glucose)"',
+        '  나쁜 예: "HDL", "AST", "eGFR" (영문만 쓰지 말 것)',
+        '- desc: 그 검사가 몸에서 무엇을 보는지 환자에게 말하듯 한 문장(대략 25~45자).',
+        '  예: "간세포가 손상되면 혈액으로 새어 나오는 효소예요.", "혈관에 쌓이는 기름의 양을 보여줘요."',
+        '- value: 결과지에 인쇄된 수치와 단위 그대로. 예: "28 IU/L", "13.5 g/dL", "음성", "5.2 %".',
+        '- ref: 결과지에 인쇄된 정상 참고치 그대로. 예: "0 – 40", "13.0 – 17.0", "200 이하", "음성".',
+        '- flag: "normal" | "high" | "low" | "caution"',
+        '  결과지의 판정 표시(H/L, ▲▼, 양성/음성, 굵은 글씨 등)와 참고치를 함께 보고 정합니다.',
+        '  참고치보다 높으면 high, 낮으면 low, 범위 안이면 normal, 정성검사 이상이나 경계로 표시된 것은 caution.',
+        '',
+        '[4] 읽는 요령',
+        '- 사진이 90도 돌아가 있어도 바로 세워서 읽으세요.',
+        '- 1쪽·2쪽에 같은 항목이 중복되면 최종 수치 한 번만 넣으세요.',
+        '- 판독 소견·영상 소견 같은 문장은 표에 넣지 말고 무시하세요.',
+        '',
+        '아래 JSON 형식으로만 답하세요.',
+        '{"ok":true,"patient":{"name":"","sex":"","age":"","examDate":""},"categories":[{"name":"간 기능","items":[{"name":"간세포 손상 지표 (AST)","desc":"간세포가 손상되면 혈액으로 새어 나오는 효소예요.","value":"28 IU/L","ref":"0 – 40","flag":"normal"}]}],"message":""}'
+      ].join('\n');
+
+      function cleanJson(t) {
+        let s = String(t || '').trim();
+        s = s.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+        const a = s.indexOf('{'), b = s.lastIndexOf('}');
+        if (a >= 0 && b > a) s = s.slice(a, b + 1);
+        return s;
+      }
+
+      function callGemini(apiKey, images) {
+        const parts = [{ text: PROMPT }];
+        images.forEach(img => {
+          parts.push({ inline_data: { mime_type: img.mime || 'image/jpeg', data: String(img.dataUrl).split(',')[1] } });
+        });
+        const models = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+        let lastErr = '';
+
+        function attempt(i) {
+          if (i >= models.length) return Promise.reject(new Error(lastErr || 'Gemini 호출에 실패했습니다.'));
+          const model = models[i];
+          const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
+          return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: parts }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: 8192 }
+            })
+          }).then(resp => resp.json().catch(() => ({})).then(data => {
+            if (resp.ok) {
+              const cand = (data.candidates && data.candidates[0]) || {};
+              const txt = ((cand.content && cand.content.parts) || []).map(p => p.text || '').join('').trim();
+              if (!txt) { lastErr = 'AI 응답이 비어 있습니다.(' + model + ')'; return attempt(i + 1); }
+              try { return JSON.parse(cleanJson(txt)); }
+              catch (e) { lastErr = 'AI 응답을 JSON으로 읽지 못했습니다.'; return attempt(i + 1); }
+            }
+            const msg = (data.error && data.error.message) || ('HTTP ' + resp.status);
+            lastErr = msg;
+            if (resp.status === 400 && /api[_ ]?key|API_KEY_INVALID/i.test(msg)) {
+              throw new Error('API 키가 올바르지 않습니다. ⚙️ 설정에서 키를 다시 확인해 주세요.');
+            }
+            if (resp.status === 429 || resp.status === 503 || resp.status === 500 || resp.status === 404) return attempt(i + 1);
+            throw new Error(msg);
+          }), err => {
+            lastErr = '네트워크 오류: ' + (err && err.message ? err.message : '연결 실패');
+            return attempt(i + 1);
+          });
+        }
+        return attempt(0);
+      }
+
+      /* ---------- 분석 ---------- */
+      function setBusy(b) {
+        st.busy = b;
+        const btn = lp$('lpBtnAnalyze');
+        if (btn) { btn.disabled = b; btn.textContent = b ? '⏳ 정리하는 중...' : '✨ AI로 한글 결과지 만들기'; }
+        const btn2 = lp$('lpBtnReanalyze');
+        if (btn2) btn2.disabled = b;
+      }
+
+      function analyze() {
+        if (st.busy) return;
+        if (!st.images.length) { setLpStatus('먼저 결과지 사진을 넣어 주세요. (Ctrl+V · 파일 · 카메라)', 'warn'); return; }
+        const provider = localStorage.getItem('checkup_ai_provider') || 'gemini';
+        const key = localStorage.getItem('checkup_ai_key') || '';
+        if (provider !== 'gemini') {
+          setLpStatus('⚙️ 설정에서 AI 제공사를 Google Gemini로 바꿔 주세요.', 'warn');
+          const s = lp$('openSettingsBtn'); if (s) s.click();
+          return;
+        }
+        if (!key) {
+          setLpStatus('⚙️ 설정에 Gemini API 키를 먼저 넣어 주세요. (메디 스캐너와 같은 키)', 'warn');
+          const s = lp$('openSettingsBtn'); if (s) s.click();
+          return;
+        }
+        setBusy(true);
+        setLpStatus('사진 ' + st.images.length + '장을 읽고 쉬운 한글로 정리하는 중입니다... (10~30초)', 'run');
+        callGemini(key, st.images.slice(0, 6)).then(raw => {
+          st.data = normalize(raw);
+          renderSheet();
+          lp$('lpResultCard').style.display = 'block';
+          updateCounts();
+          setLpStatus('정리 완료 · 항목 ' + countItems() + '개. 화면에서 고친 뒤 인쇄하세요.', 'ok');
+          document.title = buildTitle();
+          setTimeout(() => { const c = lp$('lpResultCard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+        }).catch(err => {
+          setLpStatus((err && err.message) ? err.message : '분석에 실패했습니다.', 'warn');
+        }).then(() => setBusy(false));
+      }
+
+      function countItems() {
+        return (st.data.categories || []).reduce((n, c) => n + (c.items ? c.items.length : 0), 0);
+      }
+      function countAbnormal() {
+        return (st.data.categories || []).reduce((n, c) => n + (c.items || []).filter(it => it.flag !== 'normal').length, 0);
+      }
+      function updateCounts() {
+        const el = lp$('lpCountInfo');
+        if (!el || !st.data) return;
+        el.innerHTML = '항목 <b>' + countItems() + '</b>개 · 참고치 이탈 <b>' + countAbnormal() + '</b>개';
+      }
+      function buildTitle() {
+        if (!st.data) return '메디 스캐너 · 검진 · 약품';
+        const nm = (st.data.patient.name || '').replace(/[\\/:*?"<>|]/g, '');
+        const dt = (st.data.patient.examDate || '').replace(/-/g, '');
+        return '검사결과안내서' + (nm ? '_' + nm : '') + (dt ? '_' + dt : '');
+      }
+
+      /* ---------- 렌더 ---------- */
+      function summaryInner(d) {
+        const ab = [];
+        (d.categories || []).forEach(c => (c.items || []).forEach(it => { if (it.flag !== 'normal') ab.push(it); }));
+        if (!ab.length) {
+          return '<div class="lp-summary">'
+            + '<div class="stitle">✔ 전반적으로 양호합니다</div>'
+            + '<div class="sbody">이번 검사에서 참고치를 벗어난 항목은 없습니다.</div>'
+            + '</div>';
+        }
+        const order = { high: 0, low: 1, caution: 2 };
+        ab.sort((a, b) => order[a.flag] - order[b.flag]);
+        const lis = ab.map(it =>
+          '<li><span class="lp-badge ' + it.flag + '">' + FLAG[it.flag].label + '</span>'
+          + '<span class="sname">' + esc(it.name) + '</span>'
+          + '<span class="sval">' + esc(it.value) + '</span>'
+          + (it.ref ? '<span class="sref">(참고 ' + esc(it.ref) + ')</span>' : '')
+          + '</li>'
+        ).join('');
+        return '<div class="lp-summary alert">'
+          + '<div class="stitle">⚠ 한눈에 보는 핵심 요약 · 참고치를 벗어난 항목 ' + ab.length + '개</div>'
+          + '<ul>' + lis + '</ul>'
+          + '<div class="legend">▲ 참고치보다 높음 · ▼ 참고치보다 낮음 · 주의는 경계이거나 정성검사 이상</div>'
+          + '</div>';
+      }
+
+      function commentHTML() {
+        const empty = !st.comment.trim();
+        return '<div class="lp-comment' + (empty ? ' is-empty' : '') + '" id="lpCommentBox">'
+          + '<div class="clabel">원장님 안내 / 추가 소견 <span class="sub lp-noprint">— 비우면 인쇄물에 나오지 않습니다</span></div>'
+          + '<div class="cbody" contenteditable="true" data-k="comment" data-ph="예) 콜레스테롤이 조금 높습니다. 3개월 뒤 다시 확인하겠습니다.">' + esc(st.comment) + '</div>'
+          + '</div>';
+      }
+
+      function tablesHTML(d) {
+        if (!d.categories.length) return '<p style="color:#a85b00; font-size:12.5px;">표시할 검사 항목이 없습니다.</p>';
+        return d.categories.map((c, ci) => {
+          const rows = c.items.map((it, ii) =>
+            '<tr data-ci="' + ci + '" data-ii="' + ii + '">'
+            + '<td class="c-name"><span class="ko" contenteditable="true" data-k="item.name">' + esc(it.name) + '</span>'
+            + '<span class="desc" contenteditable="true" data-k="item.desc">' + esc(it.desc) + '</span></td>'
+            + '<td class="c-val" contenteditable="true" data-k="item.value">' + esc(it.value) + '</td>'
+            + '<td class="c-ref" contenteditable="true" data-k="item.ref">' + esc(it.ref) + '</td>'
+            + '<td class="c-flag"><span class="lp-badge ' + it.flag + '" title="눌러서 판정 변경">' + FLAG[it.flag].label + '</span>'
+            + '<button class="lp-rowdel lp-noprint" title="이 항목 삭제" type="button">✕</button></td>'
+            + '</tr>'
+          ).join('');
+          return '<section class="lp-cat" data-ci="' + ci + '">'
+            + '<h3 contenteditable="true" data-k="cat.name">' + esc(c.name) + '</h3>'
+            + '<table><thead><tr><th class="c-name">검사 항목</th><th class="c-val">수치</th><th class="c-ref">정상 참고치</th><th class="c-flag">판정</th></tr></thead>'
+            + '<tbody>' + rows + '</tbody></table>'
+            + '<button class="lp-addrow lp-noprint" data-add="' + ci + '" type="button">＋ 이 분류에 항목 추가</button>'
+            + '</section>';
+        }).join('');
+      }
+
+      function renderSheet() {
+        const d = st.data;
+        const sheet = lp$('lpSheet');
+        if (!d || !sheet) return;
+        const p = d.patient || {};
+        let h = '';
+        h += '<h1 class="lp-title"><span>건강한장연합내과의원 · 검사결과 안내서</span><span class="tag">진단검사 요약</span></h1>';
+        h += '<div class="lp-meta">'
+          + '<span><span class="k">환자명</span><b contenteditable="true" data-k="patient.name">' + esc(p.name) + '</b></span>'
+          + '<span><span class="k">성별/나이</span><b contenteditable="true" data-k="patient.sexAge">' + esc(p.sexAge) + '</b></span>'
+          + '<span><span class="k">검사일</span><b contenteditable="true" data-k="patient.examDate">' + esc(p.examDate) + '</b></span>'
+          + '</div>';
+        h += '<div id="lpSummaryBox">' + summaryInner(d) + '</div>';
+        h += commentHTML();
+        h += tablesHTML(d);
+        h += '<div class="lp-foot"><span>건강한장연합내과의원 · 원장 장상수</span><span class="disc">본 안내서는 환자분의 이해를 돕기 위한 요약본입니다.</span></div>';
+        sheet.innerHTML = h;
+      }
+
+      /** 편집 · 판정 · 행 편집 */
+      lp$('lpSheet').addEventListener('input', function (e) {
+        const el = e.target;
+        if (!el || !el.getAttribute || !el.hasAttribute('contenteditable')) return;
+        const k = el.getAttribute('data-k');
+        if (!k || !st.data) return;
+        const v = el.textContent.replace(/\u00a0/g, ' ');
+
+        if (k === 'comment') {
+          st.comment = v;
+          const box = lp$('lpCommentBox');
+          if (box) box.classList.toggle('is-empty', !v.trim());
+          return;
+        }
+        if (k === 'patient.name') { st.data.patient.name = v.trim(); document.title = buildTitle(); return; }
+        if (k === 'patient.sexAge') { st.data.patient.sexAge = v.trim(); return; }
+        if (k === 'patient.examDate') { st.data.patient.examDate = v.trim(); document.title = buildTitle(); return; }
+        if (k === 'cat.name') {
+          const ci = parseInt(el.closest('.lp-cat').getAttribute('data-ci'), 10);
+          if (st.data.categories[ci]) st.data.categories[ci].name = v.trim();
+          return;
+        }
+        if (k.indexOf('item.') === 0) {
+          const tr = el.closest('tr');
+          if (!tr) return;
+          const a = parseInt(tr.getAttribute('data-ci'), 10), b = parseInt(tr.getAttribute('data-ii'), 10);
+          const it = st.data.categories[a] && st.data.categories[a].items[b];
+          if (!it) return;
+          const field = k.slice(5);
+          it[field] = v.trim();
+          if (field === 'value' || field === 'ref') {
+            const f = flagFromValues(it.value, it.ref);
+            if (f && f !== it.flag) { it.flag = f; paintBadge(tr, f); refreshSummary(); }
+          }
+        }
+      });
+
+      lp$('lpSheet').addEventListener('focusout', function (e) {
+        const el = e.target;
+        if (!el || !el.getAttribute) return;
+        const k = el.getAttribute('data-k');
+        if (k !== 'item.value' && k !== 'item.ref') return;
+        const tr = el.closest('tr');
+        if (!tr || !st.data) return;
+        const a = parseInt(tr.getAttribute('data-ci'), 10), b = parseInt(tr.getAttribute('data-ii'), 10);
+        const it = st.data.categories[a] && st.data.categories[a].items[b];
+        if (!it) return;
+        const f = flagFromValues(it.value, it.ref);
+        if (f && f !== it.flag) { it.flag = f; paintBadge(tr, f); refreshSummary(); }
+      });
+
+      function paintBadge(tr, flag) {
+        const b = tr.querySelector('.lp-badge');
+        if (!b) return;
+        b.className = 'lp-badge ' + flag;
+        b.textContent = FLAG[flag].label;
+      }
+      function refreshSummary() {
+        const box = lp$('lpSummaryBox');
+        if (box && st.data) box.innerHTML = summaryInner(st.data);
+        updateCounts();
+      }
+
+      lp$('lpSheet').addEventListener('click', function (e) {
+        const badge = e.target.closest ? e.target.closest('td.c-flag .lp-badge') : null;
+        if (badge) {
+          const tr = badge.closest('tr');
+          const a = parseInt(tr.getAttribute('data-ci'), 10), b = parseInt(tr.getAttribute('data-ii'), 10);
+          const cat = st.data && st.data.categories[a];
+          const it = cat && cat.items[b];
+          if (!it) return;
+          it.flag = CYCLE[(CYCLE.indexOf(it.flag) + 1) % CYCLE.length];
+          paintBadge(tr, it.flag);
+          refreshSummary();
+          return;
+        }
+        const del = e.target.closest ? e.target.closest('.lp-rowdel') : null;
+        if (del) {
+          const tr = del.closest('tr');
+          const a = parseInt(tr.getAttribute('data-ci'), 10), b = parseInt(tr.getAttribute('data-ii'), 10);
+          const cat = st.data.categories[a];
+          if (cat && cat.items[b] != null) {
+            cat.items.splice(b, 1);
+            if (!cat.items.length) st.data.categories.splice(a, 1);
+            persistComment();
+            renderSheet();
+            setLpStatus('항목을 삭제했습니다.');
+          }
+          return;
+        }
+        const add = e.target.closest ? e.target.closest('.lp-addrow') : null;
+        if (add) {
+          const ci = parseInt(add.getAttribute('data-add'), 10);
+          if (!st.data.categories[ci]) return;
+          st.data.categories[ci].items.push({ name: '새 항목', desc: '', value: '', ref: '', flag: 'normal' });
+          persistComment();
+          renderSheet();
+        }
+      });
+
+      function persistComment() {
+        const cb = document.querySelector('.lp-comment .cbody');
+        if (cb) st.comment = cb.textContent;
+      }
+      function syncFromDom() {
+        if (!st.data) return;
+        persistComment();
+        const nm = document.querySelector('[data-k="patient.name"]');
+        if (nm) st.data.patient.name = nm.textContent.trim();
+        const sa = document.querySelector('[data-k="patient.sexAge"]');
+        if (sa) st.data.patient.sexAge = sa.textContent.trim();
+        const dt = document.querySelector('[data-k="patient.examDate"]');
+        if (dt) st.data.patient.examDate = dt.textContent.trim();
+      }
+
+      /* ---------- 카메라 ---------- */
+      function openCam() {
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) { lp$('lpCamInput').click(); return; }
+        const dlg = lp$('lpCamDialog');
+        dlg.showModal();
+        const msg = lp$('lpCamMsg');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          msg.textContent = '이 브라우저에서는 카메라를 열 수 없습니다. ‘파일에서 고르기’로 사진을 넣어 주세요.';
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false })
+          .then(stream => {
+            st.cam = stream;
+            const v = lp$('lpCamVideo');
+            v.srcObject = stream;
+            v.play().catch(() => {});
+            msg.textContent = '결과지가 화면에 꽉 차게 맞춘 뒤 촬영하세요. 여러 장 찍을 수 있습니다.';
+          }).catch(err => {
+            msg.textContent = '카메라를 열 수 없습니다(' + (err && err.name ? err.name : '오류') + '). ‘파일에서 고르기’로 사진을 넣어 주세요.';
+          });
+      }
+      function closeCam() {
+        const dlg = lp$('lpCamDialog');
+        if (dlg && dlg.open) dlg.close();
+        if (st.cam) { st.cam.getTracks().forEach(t => t.stop()); st.cam = null; }
+      }
+
+      /* ---------- 인쇄 ---------- */
+      function doPrint() {
+        if (!st.data) { setLpStatus('먼저 결과지를 분석해 주세요.', 'warn'); return; }
+        syncFromDom();
+        refreshSummary();
+        const box = lp$('lpCommentBox');
+        if (box) box.classList.toggle('is-empty', !st.comment.trim());
+        document.title = buildTitle();
+        setTimeout(() => window.print(), 30);
+        window.addEventListener('afterprint', function once() {
+          document.title = '메디 스캐너 · 검진 · 약품';
+          window.removeEventListener('afterprint', once);
+        });
+      }
+
+      /* ---------- 탭 ---------- */
+      function switchTab(tab) {
+        const print = tab === 'print';
+        document.body.classList.toggle('lp-print-active', print);
+        lp$('pcTabBtnRecv').classList.toggle('active', !print);
+        lp$('pcTabBtnPrint').classList.toggle('active', print);
+        if (print) updateKeyNote();
+      }
+      lp$('pcTabBtnRecv').addEventListener('click', () => switchTab('recv'));
+      lp$('pcTabBtnPrint').addEventListener('click', () => switchTab('print'));
+
+      /* ---------- 입력 버튼 ---------- */
+      lp$('lpBtnFile').addEventListener('click', () => lp$('lpFileInput').click());
+      lp$('lpFileInput').addEventListener('change', e => {
+        if (e.target.files && e.target.files.length) addFiles(e.target.files);
+        e.target.value = '';
+      });
+      lp$('lpCamInput').addEventListener('change', e => {
+        if (e.target.files && e.target.files.length) addFiles(e.target.files);
+        e.target.value = '';
+      });
+      lp$('lpBtnCam').addEventListener('click', openCam);
+      lp$('lpBtnCamFallback').addEventListener('click', () => { closeCam(); lp$('lpFileInput').click(); });
+      lp$('lpBtnShoot').addEventListener('click', () => {
+        const v = lp$('lpCamVideo');
+        if (!st.cam || !v.videoWidth) { setLpStatus('카메라가 아직 준비되지 않았습니다.', 'warn'); return; }
+        const w = v.videoWidth, h = v.videoHeight;
+        const sc = Math.min(1, 1700 / Math.max(w, h));
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        st.images.push(toState(c.toDataURL('image/jpeg', 0.92), 'camera.jpg'));
+        renderThumbs();
+        setLpStatus('촬영 ' + st.images.length + '장. 계속 찍거나 창을 닫고 정리하세요.', 'ok');
+      });
+      lp$('lpCamDialog').addEventListener('close', closeCam);
+
+      lp$('lpThumbs').addEventListener('click', e => {
+        const del = e.target.closest ? e.target.closest('[data-del]') : null;
+        if (del) {
+          const id = del.getAttribute('data-del');
+          st.images = st.images.filter(i => i.id !== id);
+          renderThumbs();
+          setLpStatus(st.images.length ? st.images.length + '장 남았습니다.' : '사진을 모두 지웠습니다.');
+          return;
+        }
+        const z = e.target.closest ? e.target.closest('[data-zoom]') : null;
+        if (z) {
+          const idx = parseInt(z.getAttribute('data-zoom'), 10);
+          if (st.images[idx]) {
+            lp$('lpZoomImg').src = st.images[idx].dataUrl;
+            lp$('lpZoomDialog').showModal();
+          }
+        }
+      });
+      lp$('lpZoomDialog').addEventListener('click', e => { if (e.target.id === 'lpZoomDialog') e.target.close(); });
+
+      lp$('lpBtnAnalyze').addEventListener('click', analyze);
+      lp$('lpBtnReanalyze').addEventListener('click', () => { syncFromDom(); analyze(); });
+      lp$('lpBtnClear').addEventListener('click', () => {
+        if (!st.images.length && !st.data) { setLpStatus('비울 내용이 없습니다.'); return; }
+        if (!window.confirm('넣은 사진과 정리된 내용을 모두 지웁니다. 계속할까요?')) return;
+        resetAll();
+      });
+      lp$('lpBtnNew').addEventListener('click', () => {
+        if (window.confirm('새 결과지를 시작합니다. 지금 화면의 사진과 정리 내용이 지워집니다.')) resetAll();
+      });
+      function resetAll() {
+        st.images = []; st.data = null; st.comment = '';
+        renderThumbs();
+        lp$('lpSheet').innerHTML = '';
+        lp$('lpResultCard').style.display = 'none';
+        document.title = '메디 스캐너 · 검진 · 약품';
+        setLpStatus('새로 시작합니다. 결과지 사진을 넣어 주세요.');
+      }
+
+      lp$('lpPrintTop').addEventListener('click', doPrint);
+      lp$('lpPrintBottom').addEventListener('click', doPrint);
+
+      window.addEventListener('beforeprint', () => {
+        if (!isPrintTab()) return;
+        const box = lp$('lpCommentBox');
+        if (box) box.classList.toggle('is-empty', !String(st.comment || '').trim());
+      });
+
+      /* 메디 스캐너 설정을 저장/닫으면 키 상태를 다시 읽는다 */
+      const sd = lp$('settingsDialog');
+      if (sd) { sd.addEventListener('close', updateKeyNote); sd.addEventListener('change', updateKeyNote); }
+
+      updateKeyNote();
+      setLpStatus('결과지 사진을 붙여넣거나 추가해 주세요.');
+
+      /* 검증용 */
+      window.__labPrint = {
+        setData: d => { st.data = d; renderSheet(); lp$('lpResultCard').style.display = 'block'; updateCounts(); },
+        setComment: t => { st.comment = t; renderSheet(); },
+        switchTab: switchTab,
+        state: st
+      };
     })();
 
     function setProgress(pct, msg) {
