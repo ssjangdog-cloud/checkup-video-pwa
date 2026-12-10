@@ -2220,7 +2220,9 @@
       }
 
       function addFiles(list) {
-        const job = lpJobChain.then(() => addFilesInner(list));
+        // 입력창을 바로 비우므로(mobile/iOS) FileList를 지금 배열로 떠 둔다
+        const files = Array.from(list || []);
+        const job = lpJobChain.then(() => addFilesInner(files));
         lpJobChain = job.catch(() => {});
         return job;
       }
@@ -2320,8 +2322,8 @@
         return nm + '을(를) 변환하지 못했습니다. 다른 PDF나 사진으로 시도해 주세요.';
       }
 
-      function addFilesInner(list) {
-        const files = Array.from(list || []).filter(f => f && ((f.type && f.type.indexOf('image/') === 0) || isPdfFile(f)));
+      function addFilesInner(filesIn) {
+        const files = Array.from(filesIn || []).filter(f => f && ((f.type && f.type.indexOf('image/') === 0) || isPdfFile(f)));
         if (!files.length) { setLpStatus('이미지(JPG · PNG) 또는 PDF 파일을 넣어 주세요.', 'warn'); return Promise.resolve(); }
         setLpStatus(files.length + '개 파일을 불러오는 중...', 'run');
         let added = 0, failed = 0;
