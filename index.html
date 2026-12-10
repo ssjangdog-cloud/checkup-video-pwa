@@ -306,6 +306,19 @@
     .lp-cam video { width: 100%; height: 100%; object-fit: contain; background: #0b1020; }
     #lpZoomDialog { background: #0b1020; border: 0; padding: 0; max-width: 96vw; width: auto; }
     #lpZoomDialog img { display: block; max-width: 96vw; max-height: 88vh; width: auto; height: auto; }
+    @media (max-width: 560px) {
+      .pc-tab { font-size: 12.5px; padding: 9px 4px; }
+      #lpApp { gap: 10px; }
+      .lp-card { padding: 11px; border-radius: 12px; }
+      .lp-sheet { padding: 14px 11px; }
+      .lp-sheet h1.lp-title { font-size: 14px; }
+      .lp-sheet th.c-name, .lp-sheet td.c-name { width: 46%; }
+      .lp-sheet th.c-val, .lp-sheet td.c-val { width: 17%; }
+      .lp-sheet th.c-ref, .lp-sheet td.c-ref { width: 20%; }
+      .lp-sheet th.c-flag, .lp-sheet td.c-flag { width: 17%; }
+      .lp-sheet td.c-val { white-space: normal; }
+      .lp-count { margin-left: 0; }
+    }
 
     @media print {
       @page { size: A4; margin: 12mm; }
@@ -347,7 +360,7 @@
 </head>
 <body>
   <header>
-    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v37</span></h1>
+    <h1>🩺 메디 스캐너 · 검진 · 약품 <span style="font-size:11px; opacity:0.8; font-weight:500;">v38</span></h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <button class="icon-btn" id="togglePcModeBtn">🖥️ PC 수신</button>
       <button class="icon-btn" id="openSettingsBtn">⚙️ 설정</button>
@@ -2751,16 +2764,18 @@
         const box = lp$('lpCommentBox');
         if (box) box.classList.toggle('is-empty', !st.comment.trim());
         document.title = buildTitle();
-        setTimeout(() => window.print(), 30);
-        window.addEventListener('afterprint', function once() {
-          document.title = '메디 스캐너 · 검진 · 약품';
-          window.removeEventListener('afterprint', once);
-        });
+        setTimeout(() => {
+          window.print();
+          // PDF로 저장할 때 파일 이름이 환자명으로 잡히도록 잠시 뒤에 되돌린다
+          setTimeout(() => { document.title = '메디 스캐너 · 검진 · 약품'; }, 2500);
+        }, 30);
       }
 
       /* ---------- 탭 ---------- */
+      let curTab = 'recv';
       function switchTab(tab) {
-        const print = tab === 'print';
+        curTab = (tab === 'print') ? 'print' : 'recv';
+        const print = curTab === 'print';
         document.body.classList.toggle('lp-print-active', print);
         lp$('pcTabBtnRecv').classList.toggle('active', !print);
         lp$('pcTabBtnPrint').classList.toggle('active', print);
@@ -2768,6 +2783,22 @@
       }
       lp$('pcTabBtnRecv').addEventListener('click', () => switchTab('recv'));
       lp$('pcTabBtnPrint').addEventListener('click', () => switchTab('print'));
+
+      /* PC 화면을 닫고 스캐너(모바일 화면)로 나가면 인쇄용 클래스를 걷는다.
+         그러지 않으면 스캐너 화면에서 Ctrl+P 했을 때 빈 종이가 나온다. */
+      function syncPrintClass() {
+        const inPc = lp$('pcReceiverMain').style.display !== 'none';
+        if (!inPc) document.body.classList.remove('lp-print-active');
+      }
+      window.addEventListener('beforeprint', syncPrintClass);
+      window.addEventListener('afterprint', syncPrintClass);
+      lp$('exitPcModeBtn').addEventListener('click', () => document.body.classList.remove('lp-print-active'));
+      lp$('togglePcModeBtn').addEventListener('click', () => {
+        setTimeout(() => {
+          if (lp$('pcReceiverMain').style.display !== 'none') switchTab(curTab);
+          else document.body.classList.remove('lp-print-active');
+        }, 0);
+      });
 
       /* ---------- 입력 버튼 ---------- */
       lp$('lpBtnFile').addEventListener('click', () => lp$('lpFileInput').click());
